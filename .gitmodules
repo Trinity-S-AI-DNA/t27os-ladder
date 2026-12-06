@@ -1,0 +1,6 @@
+[submodule "ecsm-core"]
+	path = ecsm-core
+	url = /Users/playra/ecsm-core
+[submodule "t27-ecsm-core"]
+	path = t27-ecsm-core
+	url = /Users/playra/t27-ecsm-core
