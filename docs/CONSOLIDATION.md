@@ -31,3 +31,62 @@ holds the captured state so the operations record is self-contained.
 Merging to a shared branch, production deploy, pushing this repo anywhere,
 publishing a release or package, posting, spending, touching a credential,
 deleting a rollback binary. Everything else ran under GODMODE.
+
+## Findings recorded 2026-12-06 (this consolidation session)
+
+### Secret-hygiene verdict: clean (names only, values never read)
+
+A value-free scan over the whole committed tree: 632 candidate text files, 52
+raw regex hits, classified by value length, character class and shape
+(placeholder prefix, wordy-hyphen, telegram-token shape, JWT shape, path
+shape), never by reading a value. Verdict:
+
+- 0 live credential values in the committed tree.
+- 45 literal-candidate hits, all classified benign: `.env.template` and docs
+  placeholders (`your-...`-style), Rust test-fixture tokens in
+  `components/good-time-agency/tests/integration_*.rs` (len 16-35,
+  test-shaped), whitelabel `api_key` values that are wordy-hyphen
+  placeholders (`luxury/health/education/business_concierge/config.json`),
+  one e2e `secretPath` (path shape), and `apiKeyEnv` in the godmode patch
+  (an env-var NAME reference, not a value).
+- Provenance argument: `components/good-time-agency/` is a `git archive` of
+  public upstream `github.com/gHashTag/good-time-agency` at `87248fc`, so
+  those fixtures were already public before consolidation; nothing new is
+  exposed by this repo.
+- `components/ladder/specs/ladder_serve.1c44061f12.t27` "token" hits are the
+  code identifier `ls_completion_tokens` (line 1314), not a credential.
+- Out-of-repo risk unchanged and already recorded in the release note:
+  plaintext assignments in `~/.dsh/nvidia-local.env` and
+  `~/.dsh/render-local.env` still need owner rotation; no `dsh.json` exists.
+
+### Foreign submodule addition: concurrent actor, left untouched
+
+Commit `390c942 Add t27-ecsm-core submodule` (13:12:23 +0700, same local bot
+identity, not authored by this session) added `.gitmodules` with two local
+gitlinks (`ecsm-core`, `t27-ecsm-core` -> sibling clones, both clean at
+`db5ed5a`). At 14:04:32 the clone `t27-ecsm-core` itself advanced
+(`ffde39d Integrate t27-agents-harness: specs, runtime, tools directories`),
+which now shows here as an uncommitted `M t27-ecsm-core` gitlink move. This
+session does not stage, commit, rewrite or delete that change: a concurrent
+actor owns it, and the keep-or-remove decision (one-home law) stays with the
+owner. This repo's gitlink still pins `db5ed5a` in the index.
+
+### GODMODE policy: installed and active
+
+The GODMODE rule set (`~/.dsh/AGENTS.md`, provenance
+`specs/godmode/*.t27`) is loaded by the harness in this session (verified by
+the workspace-instruction budget block, not assumed). External gates (push,
+merge, publish, release, spend, credential touch) remain closed; all local
+work ran under GODMODE. The overlay patch
+`components/ladder/godmode-v1.0.0/dsh/t27-godmode.patch.yml` is captured as
+provenance; applying it to a live DSH profile stays an owner action.
+
+### Pinned checks migration status
+
+The hand-written JS check script stays on disk untracked (`tests/` is
+gitignored) per the only-t27 law; it is not part of any commit. Its
+replacement, the pinned `.t27` lane spec `specs/t27os/ladder_caps_regression.t27`
+in the `~/t27` repo (branch `ladder-caps/lane`), is being authored by a
+dedicated lane session; until it lands, the operational re-check stays the
+manual procedure documented in `ledger/t27os-ladder-512k-caps.md` (health
+200, `shasum -a 256` vs the pinned release sha, chain manifest).
