@@ -1,0 +1,808 @@
+// SPDX-License-Identifier: Apache-2.0
+// whitelabel_manager.t27 -- WHITE LABEL MANAGER for TURBOTBOT.
+// Universal customization system interface.
+// Only .t27: no code in any other language, not even scratch probes or a loader.
+; phi^2 + 1/phi^2 = 3 | TRINITY
+
+module WhiteLabelManager;
+
+// === MANAGER CONFIGURATION ===
+pub const MANAGER_VERSION : str = "1.0.0";
+pub const MANAGER_PORT : u32 = 8080;
+pub const DATA_DIR : str = "/Users/playra/woody-weed-bot/whitelabel_data";
+pub const TEMPLATES_DIR : str = "/Users/playra/woody-weed-bot/whitelabel_templates";
+pub const BRANDS_DIR : str = "/Users/playra/woody-weed-bot/whitelabel_brands";
+pub const TEMP_DIR : str = "/Users/playra/woody-weed-bot/whitelabel_temp";
+pub const MAX_FILE_SIZE : u32 = 10 * 1024 * 1024; // 10MB
+pub const ALLOWED_IMAGE_TYPES : []str = [".png", ".jpg", ".jpeg", ".svg", ".webp"];
+pub const ALLOWED_CONFIG_TYPES : []str = [".json", ".t27", ".mjs"];
+
+// === MANAGER STRUCTURES ===
+pub struct ManagerConfig {
+    pub version: str,
+    pub port: u32,
+    pub data_dir: str,
+    pub templates_dir: str,
+    pub brands_dir: str,
+    pub temp_dir: str,
+    pub max_file_size: u32,
+    pub allowed_image_types: []str,
+    pub allowed_config_types: []str,
+    pub deployment_targets: []str,
+    pub themes: []str,
+    pub default_currency: str,
+    pub default_language: str
+}
+
+pub struct ManagerState {
+    pub brands: []BrandSummary,
+    pub templates: []TemplateSummary,
+    pub sessions: []Session,
+    pub status: str,
+    pub uptime: u32,
+    pub memory_usage: u32
+}
+
+pub struct Session {
+    pub id: str,
+    pub client_id: str,
+    pub created_at: u32,
+    pub last_activity: u32,
+    pub subscriptions: []str
+}
+
+pub struct BrandSummary {
+    pub id: str,
+    pub name: str,
+    pub type: str,
+    pub theme: str,
+    pub version: str,
+    pub created_at: u32,
+    pub updated_at: u32,
+    pub status: str
+}
+
+pub struct TemplateSummary {
+    pub id: str,
+    pub name: str,
+    pub type: str,
+    pub theme: str,
+    pub version: str,
+    pub has_preview: bool,
+    pub description: str,
+    pub tagline: str
+}
+
+pub struct DashboardConfig {
+    pub title: str,
+    pub theme: str,
+    pub features: []str,
+    pub navigation: []NavigationItem
+}
+
+pub struct NavigationItem {
+    pub id: str,
+    pub name: str,
+    pub icon: str,
+    pub path: str,
+    pub active: bool
+}
+
+// === MANAGER FUNCTIONS ===
+pub fn init_manager() -> ManagerResult {
+    var config = ManagerConfig{
+        version: MANAGER_VERSION,
+        port: MANAGER_PORT,
+        data_dir: DATA_DIR,
+        templates_dir: TEMPLATES_DIR,
+        brands_dir: BRANDS_DIR,
+        temp_dir: TEMP_DIR,
+        max_file_size: MAX_FILE_SIZE,
+        allowed_image_types: ALLOWED_IMAGE_TYPES,
+        allowed_config_types: ALLOWED_CONFIG_TYPES,
+        deployment_targets: ["local", "railway", "vps", "aws", "gcp", "azure"],
+        themes: ["business", "luxury", "tech", "health", "education"],
+        default_currency: "USD",
+        default_language: "en"
+    };
+    
+    // Create directories
+    create_directories(config);
+    
+    // Load existing brands
+    var brands = load_brands(config);
+    
+    // Load templates
+    var templates = load_templates(config);
+    
+    var state = ManagerState{
+        brands: brands,
+        templates: templates,
+        sessions: [],
+        status: "running",
+        uptime: 0,
+        memory_usage: 0
+    };
+    
+    return ManagerResult{ success: true, config: config, state: state };
+}
+
+pub fn create_directories(config: ManagerConfig) {
+    // Create all required directories
+    var dirs = [config.data_dir, config.templates_dir, config.brands_dir, config.temp_dir];
+    
+    for (var dir in dirs) {
+        if (!directory_exists(dir)) {
+            create_directory(dir);
+        }
+    }
+}
+
+pub fn load_brands(config: ManagerConfig) -> []BrandSummary {
+    var brands = [];
+    
+    if (directory_exists(config.brands_dir)) {
+        var brand_dirs = list_directories(config.brands_dir);
+        
+        for (var brand_dir in brand_dirs) {
+            var summary = load_brand_summary(brand_dir, config);
+            brands.push(summary);
+        }
+    }
+    
+    return brands;
+}
+
+pub fn load_brand_summary(brand_dir: str, config: ManagerConfig) -> BrandSummary {
+    var brand_path = join_path(config.brands_dir, brand_dir);
+    var config_path = join_path(brand_path, "config.json");
+    
+    if (file_exists(config_path)) {
+        var config_content = read_file(config_path);
+        var brand_config = parse_json(config_content);
+        
+        return BrandSummary{
+            id: brand_config.id,
+            name: brand_config.name,
+            type: brand_config.type,
+            theme: brand_config.theme,
+            version: brand_config.version,
+            created_at: brand_config.created_at,
+            updated_at: brand_config.updated_at,
+            status: "active"
+        };
+    }
+    
+    return BrandSummary{
+        id: brand_dir,
+        name: brand_dir,
+        type: "unknown",
+        theme: "default",
+        version: "1.0.0",
+        created_at: 0,
+        updated_at: 0,
+        status: "unknown"
+    };
+}
+
+pub fn load_templates(config: ManagerConfig) -> []TemplateSummary {
+    var templates = [];
+    
+    if (directory_exists(config.templates_dir)) {
+        var template_dirs = list_directories(config.templates_dir);
+        
+        for (var template_dir in template_dirs) {
+            var summary = load_template_summary(template_dir, config);
+            templates.push(summary);
+        }
+    }
+    
+    return templates;
+}
+
+pub fn load_template_summary(template_dir: str, config: ManagerConfig) -> TemplateSummary {
+    var template_path = join_path(config.templates_dir, template_dir);
+    var config_path = join_path(template_path, "config.json");
+    var preview_path = join_path(template_path, "preview.png");
+    
+    var has_preview = file_exists(preview_path);
+    
+    if (file_exists(config_path)) {
+        var config_content = read_file(config_path);
+        var template_config = parse_json(config_content);
+        
+        return TemplateSummary{
+            id: template_config.id,
+            name: template_config.name,
+            type: template_config.type,
+            theme: template_config.theme,
+            version: template_config.version,
+            has_preview: has_preview,
+            description: template_config.description,
+            tagline: template_config.tagline
+        };
+    }
+    
+    return TemplateSummary{
+        id: template_dir,
+        name: template_dir,
+        type: "unknown",
+        theme: "default",
+        version: "1.0.0",
+        has_preview: has_preview,
+        description: "Unknown template",
+        tagline: ""
+    };
+}
+
+// === BRAND MANAGEMENT ===
+pub fn create_brand_from_template(template_id: str, brand_data: BrandData) -> BrandResult {
+    // Load template
+    var template = load_template(template_id);
+    if (template == null) {
+        return BrandResult{ success: false, error: "Template not found" };
+    }
+    
+    // Generate brand ID
+    var brand_id = generate_brand_id(brand_data.name);
+    
+    // Create brand directory
+    var brand_dir = join_path(BRANDS_DIR, brand_id);
+    create_directory(brand_dir);
+    
+    // Copy template files
+    copy_template_files(template_id, brand_dir);
+    
+    // Update brand configuration
+    var brand_config = merge_template_with_brand(template.config, brand_data);
+    brand_config.id = brand_id;
+    brand_config.created_at = current_timestamp();
+    brand_config.updated_at = current_timestamp();
+    
+    // Save brand configuration
+    var config_path = join_path(brand_dir, "config.json");
+    var config_content = stringify_json(brand_config);
+    write_file(config_path, config_content);
+    
+    // Generate assets
+    generate_brand_assets(brand_id, brand_config);
+    
+    // Load brand into manager state
+    var summary = load_brand_summary(brand_id, init_manager().config);
+    add_brand_to_state(summary);
+    
+    return BrandResult{ success: true, brand_id: brand_id };
+}
+
+pub fn generate_brand_id(name: str) -> str {
+    var clean_name = clean_string(name);
+    var timestamp = current_timestamp().to_string(36);
+    return "brand_" + clean_name + "_" + timestamp;
+}
+
+pub fn clean_string(input: str) -> str {
+    var result = "";
+    for (var i = 0; i < input.length; i++) {
+        var c = input[i];
+        if (is_alphanumeric(c)) {
+            result = result + c;
+        } else {
+            result = result + "-";
+        }
+    }
+    return result.to_lowercase();
+}
+
+pub fn copy_template_files(template_id: str, brand_dir: str) {
+    var template_path = join_path(TEMPLATES_DIR, template_id);
+    var files = list_files(template_path);
+    
+    for (var file in files) {
+        var src_path = join_path(template_path, file);
+        var dst_path = join_path(brand_dir, file);
+        copy_file(src_path, dst_path);
+    }
+}
+
+pub fn merge_template_with_brand(template_config: BrandConfig, brand_data: BrandData) -> BrandConfig {
+    var merged = template_config;
+    
+    // Override with brand data
+    if (brand_data.name != "") {
+        merged.name = brand_data.name;
+    }
+    if (brand_data.tagline != "") {
+        merged.tagline = brand_data.tagline;
+    }
+    if (brand_data.description != "") {
+        merged.description = brand_data.description;
+    }
+    if (brand_data.primary_color != "") {
+        merged.primary_color = brand_data.primary_color;
+    }
+    if (brand_data.secondary_color != "") {
+        merged.secondary_color = brand_data.secondary_color;
+    }
+    if (brand_data.accent_color != "") {
+        merged.accent_color = brand_data.accent_color;
+    }
+    if (brand_data.font_family != "") {
+        merged.font_family = brand_data.font_family;
+    }
+    
+    return merged;
+}
+
+pub fn generate_brand_assets(brand_id: str, config: BrandConfig) {
+    var brand_dir = join_path(BRANDS_DIR, brand_id);
+    
+    // Create asset directories
+    var asset_dirs = ["logos", "images", "configs"];
+    for (var dir in asset_dirs) {
+        var asset_dir = join_path(brand_dir, dir);
+        create_directory(asset_dir);
+    }
+    
+    // Generate logo SVG
+    var logo_svg = generate_logo_svg(config.name, config.primary_color);
+    var logo_path = join_path(brand_dir, "logos", "logo.svg");
+    write_file(logo_path, logo_svg);
+    
+    // Generate color scheme CSS
+    var css_content = generate_color_scheme_css(config.ui_components.color_scheme);
+    var css_path = join_path(brand_dir, "configs", "styles.css");
+    write_file(css_path, css_content);
+    
+    // Generate keyboard layouts
+    var keyboard_layout = generate_keyboard_layout(config.ui_components.keyboard_layout);
+    var keyboard_path = join_path(brand_dir, "configs", "keyboard.json");
+    var keyboard_content = stringify_json(keyboard_layout);
+    write_file(keyboard_path, keyboard_content);
+}
+
+pub fn generate_logo_svg(name: str, primary_color: str) -> str {
+    var text = name.split(" ").map(word => word[0]).join("").to_uppercase();
+    return "<svg width=\"200\" height=\"200\" viewBox=\"0 0 200 200\" xmlns=\"http://www.w3.org/2000/svg\">\n  <rect width=\"200\" height=\"200\" fill=\"" + primary_color + "\" rx=\"20\"/>\n  <text x=\"100\" y=\"100\" font-family=\"Arial, sans-serif\" font-size=\"60\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"white\">" + text + "</text>\n</svg>";
+}
+
+pub fn generate_color_scheme_css(scheme: ColorScheme) -> str {
+    return ":root {\n  --primary-color: " + scheme.primary + ";\n  --secondary-color: " + scheme.secondary + ";\n  --accent-color: " + scheme.accent + ";\n  --background-color: " + scheme.background + ";\n  --text-color: " + scheme.text + ";\n  --success-color: " + scheme.success + ";\n  --warning-color: " + scheme.warning + ";\n  --danger-color: " + scheme.danger + ";\n}\n\nbody {\n  background-color: var(--background-color);\n  color: var(--text-color);\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n}\n\n.btn-secondary {\n  background-color: var(--secondary-color);\n}\n\n.accent-text {\n  color: var(--accent-color);\n}";
+}
+
+pub fn generate_keyboard_layout(layout: KeyboardLayout) -> KeyboardLayout {
+    return layout;
+}
+
+pub fn update_brand(brand_id: str, updates: BrandData) -> UpdateResult {
+    // Load existing brand
+    var brand = load_brand(brand_id);
+    if (brand == null) {
+        return UpdateResult{ success: false, error: "Brand not found" };
+    }
+    
+    // Apply updates
+    var updated_brand = merge_brand_data(brand, updates);
+    
+    // Validate updated configuration
+    if (!validate_brand(updated_brand)) {
+        return UpdateResult{ success: false, error: "Invalid updates" };
+    }
+    
+    // Save updated configuration
+    var brand_dir = join_path(BRANDS_DIR, brand_id);
+    var config_path = join_path(brand_dir, "config.json");
+    var config_content = stringify_json(updated_brand);
+    write_file(config_path, config_content);
+    
+    // Update state
+    update_brand_in_state(brand_id, updated_brand);
+    
+    return UpdateResult{ success: true, message: "Brand updated successfully" };
+}
+
+pub fn merge_brand_data(brand: BrandConfig, updates: BrandData) -> BrandConfig {
+    var merged = brand;
+    
+    // Apply updates
+    if (updates.name != "") {
+        merged.name = updates.name;
+    }
+    if (updates.tagline != "") {
+        merged.tagline = updates.tagline;
+    }
+    if (updates.description != "") {
+        merged.description = updates.description;
+    }
+    if (updates.primary_color != "") {
+        merged.primary_color = updates.primary_color;
+    }
+    if (updates.secondary_color != "") {
+        merged.secondary_color = updates.secondary_color;
+    }
+    if (updates.accent_color != "") {
+        merged.accent_color = updates.accent_color;
+    }
+    if (updates.font_family != "") {
+        merged.font_family = updates.font_family;
+    }
+    
+    merged.updated_at = current_timestamp();
+    
+    return merged;
+}
+
+pub fn delete_brand(brand_id: str) -> DeleteResult {
+    // Check if brand exists
+    if (!brand_exists(brand_id)) {
+        return DeleteResult{ success: false, error: "Brand not found" };
+    }
+    
+    // Archive brand data
+    archive_brand_data(brand_id);
+    
+    // Remove brand directory
+    var brand_dir = join_path(BRANDS_DIR, brand_id);
+    remove_directory(brand_dir);
+    
+    // Remove from state
+    remove_brand_from_state(brand_id);
+    
+    return DeleteResult{ success: true, message: "Brand deleted successfully" };
+}
+
+pub fn archive_brand_data(brand_id: str) {
+    var brand_dir = join_path(BRANDS_DIR, brand_id);
+    var archive_path = join_path(DATA_DIR, "archives", brand_id + "_" + current_timestamp().to_string() + ".tar.gz");
+    
+    // Create archive
+    run_command("tar -czf " + archive_path + " -C " + BRANDS_DIR + " " + brand_id);
+}
+
+// === DEPLOYMENT ===
+pub fn deploy_brand(brand_id: str, target: str) -> DeployResult {
+    // Load brand configuration
+    var brand = load_brand(brand_id);
+    if (brand == null) {
+        return DeployResult{ success: false, error: "Brand not found" };
+    }
+    
+    // Validate deployment target
+    if (!validate_deployment_target(target)) {
+        return DeployResult{ success: false, error: "Invalid deployment target" };
+    }
+    
+    // Prepare deployment package
+    var package = prepare_deployment_package(brand_id, brand);
+    
+    // Deploy to target
+    var result = execute_deployment(package, target);
+    
+    if (result.success) {
+        // Run post-deployment tasks
+        run_post_deployment_tasks(brand_id, target);
+        
+        // Start monitoring
+        start_brand_monitoring(brand_id, target);
+    }
+    
+    return result;
+}
+
+pub fn validate_deployment_target(target: str) -> bool {
+    var valid_targets = ["local", "railway", "vps", "aws", "gcp", "azure"];
+    
+    for (var valid_target in valid_targets) {
+        if (target == valid_target) {
+            return true;
+        }
+    }
+    
+    return false;
+}
+
+pub fn prepare_deployment_package(brand_id: str, config: BrandConfig) -> DeploymentPackage {
+    var brand_dir = join_path(BRANDS_DIR, brand_id);
+    var assets = list_files(brand_dir);
+    var scripts = load_deployment_scripts(brand_id);
+    var configs = load_deployment_configs(brand_id);
+    
+    return DeploymentPackage{
+        brand_id: brand_id,
+        brand_config: config,
+        assets: assets,
+        scripts: scripts,
+        configs: configs,
+        version: config.version
+    };
+}
+
+pub fn execute_deployment(package: DeploymentPackage, target: str) -> DeployResult {
+    switch (target) {
+        case "local":
+            return deploy_local(package);
+        case "railway":
+            return deploy_railway(package);
+        case "vps":
+            return deploy_vps(package);
+        case "aws":
+            return deploy_aws(package);
+        case "gcp":
+            return deploy_gcp(package);
+        case "azure":
+            return deploy_azure(package);
+        default:
+            return DeployResult{ success: false, error: "Unknown deployment target" };
+    }
+}
+
+pub fn deploy_local(package: DeploymentPackage) -> DeployResult {
+    // Copy files to local directory
+    copy_deployment_files(package, "/opt/whitelabel/");
+    
+    // Install dependencies
+    run_command("npm install", "/opt/whitelabel/");
+    
+    // Start service
+    run_command("sudo systemctl start whitelabel-bot", "/");
+    
+    return DeployResult{ success: true, message: "Local deployment completed" };
+}
+
+pub fn deploy_railway(package: DeploymentPackage) -> DeployResult {
+    // Create Railway configuration
+    create_railway_config(package);
+    
+    // Deploy to Railway
+    run_command("railway deploy", package.temp_directory);
+    
+    return DeployResult{ success: true, message: "Railway deployment completed" };
+}
+
+pub fn deploy_vps(package: DeploymentPackage) -> DeployResult {
+    // Copy files to VPS
+    copy_to_vps(package, "root@130.17.9.230:/opt/whitelabel/");
+    
+    // Setup on VPS
+    run_ssh_command("cd /opt/whitelabel/ && npm install", "root@130.17.9.230");
+    run_ssh_command("sudo systemctl start whitelabel-bot", "root@130.17.9.230");
+    
+    return DeployResult{ success: true, message: "VPS deployment completed" };
+}
+
+// === DASHBOARD ===
+pub fn create_dashboard_config() -> DashboardConfig {
+    return DashboardConfig{
+        title: "TURBOTBOT White Label Manager",
+        theme: "business",
+        features: ["Brand Creation", "Template Management", "Asset Generation", "Deployment", "Monitoring"],
+        navigation: [
+            NavigationItem{
+                id: "brands",
+                name: "Brands",
+                icon: "🏢",
+                path: "/brands",
+                active: true
+            },
+            NavigationItem{
+                id: "templates",
+                name: "Templates",
+                icon: "🎨",
+                path: "/templates",
+                active: false
+            },
+            NavigationItem{
+                id: "create",
+                name: "Create Brand",
+                icon: "➕",
+                path: "/create",
+                active: false
+            },
+            NavigationItem{
+                id: "deploy",
+                name: "Deploy",
+                icon: "🚀",
+                path: "/deploy",
+                active: false
+            },
+            NavigationItem{
+                id: "monitor",
+                name: "Monitor",
+                icon: "📊",
+                path: "/monitor",
+                active: false
+            }
+        ]
+    };
+}
+
+pub fn generate_dashboard_html(config: DashboardConfig) -> str {
+    return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>" + config.title + "</title>\n    <style>\n        * { margin: 0; padding: 0; box-sizing: border-box; }\n        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; }\n        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }\n        .header { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }\n        .nav { display: flex; gap: 20px; margin-bottom: 20px; }\n        .nav button { padding: 10px 20px; border: none; border-radius: 6px; background: #3b82f6; color: white; cursor: pointer; }\n        .nav button:hover { background: #2563eb; }\n        .nav button.active { background: #1d4ed8; }\n        .content { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }\n        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }\n        .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; transition: all 0.2s; }\n        .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }\n        .card h3 { margin-bottom: 10px; color: #1f2937; }\n        .card p { color: #6b7280; margin-bottom: 15px; }\n        .card button { width: 100%; padding: 8px 16px; border: none; border-radius: 6px; background: #10b981; color: white; cursor: pointer; }\n        .card button:hover { background: #059669; }\n        .card button.delete { background: #ef4444; }\n        .card button.delete:hover { background: #dc2626; }\n        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }\n        .modal-content { background: white; margin: 50px auto; padding: 20px; width: 90%; max-width: 600px; border-radius: 8px; }\n        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }\n        .modal-header h2 { margin: 0; }\n        .close { font-size: 24px; cursor: pointer; }\n        .form-group { margin-bottom: 15px; }\n        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }\n        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; }\n        .form-group textarea { resize: vertical; min-height: 100px; }\n        .form-actions { display: flex; gap: 10px; justify-content: flex-end; }\n        .form-actions button { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; }\n        .btn-primary { background: #3b82f6; color: white; }\n        .btn-primary:hover { background: #2563eb; }\n        .btn-secondary { background: #6b7280; color: white; }\n        .btn-secondary:hover { background: #4b5563; }\n        .status { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }\n        .status.active { background: #d1fae5; color: #065f46; }\n        .status.inactive { background: #fee2e2; color: #991b1b; }\n        .loading { text-align: center; padding: 40px; }\n        .spinner { border: 4px solid #f3f4f6; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto; }\n        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <div class=\"header\">\n            <h1>" + config.title + "</h1>\n            <div class=\"nav\">\n                " + generate_navigation_html(config.navigation) + "\n            </div>\n        </div>\n\n        <div id=\"brands-section\" class=\"content\">\n            <h2>Brands</h2>\n            <div id=\"brands-grid\" class=\"grid\">\n                <div class=\"loading\">\n                    <div class=\"spinner\"></div>\n                    <p>Loading brands...</p>\n                </div>\n            </div>\n        </div>\n\n        <div id=\"templates-section\" class=\"content\" style=\"display: none;\">\n            <h2>Templates</h2>\n            <div id=\"templates-grid\" class=\"grid\">\n                <div class=\"loading\">\n                    <div class=\"spinner\"></div>\n                    <p>Loading templates...</p>\n                </div>\n            </div>\n        </div>\n\n        <div id=\"create-section\" class=\"content\" style=\"display: none;\">\n            <h2>Create New Brand</h2>\n            <form id=\"create-brand-form\">\n                <div class=\"form-group\">\n                    <label for=\"brand-name\">Brand Name</label>\n                    <input type=\"text\" id=\"brand-name\" required>\n                </div>\n                <div class=\"form-group\">\n                    <label for=\"brand-type\">Brand Type</label>\n                    <select id=\"brand-type\" required>\n                        <option value=\"business\">Business</option>\n                        <option value=\"luxury\">Luxury</option>\n                        <option value=\"tech\">Technology</option>\n                        <option value=\"health\">Health & Wellness</option>\n                        <option value=\"education\">Education</option>\n                    </select>\n                </div>\n                <div class=\"form-group\">\n                    <label for=\"brand-theme\">Theme</label>\n                    <select id=\"brand-theme\" required>\n                        <option value=\"business\">Business</option>\n                        <option value=\"luxury\">Luxury</option>\n                        <option value=\"tech\">Technology</option>\n                        <option value=\"health\">Health & Wellness</option>\n                        <option value=\"education\">Education</option>\n                    </select>\n                </div>\n                <div class=\"form-group\">\n                    <label for=\"brand-tagline\">Tagline</label>\n                    <input type=\"text\" id=\"brand-tagline\" required>\n                </div>\n                <div class=\"form-group\">\n                    <label for=\"brand-description\">Description</label>\n                    <textarea id=\"brand-description\" required></textarea>\n                </div>\n                <div class=\"form-actions\">\n                    <button type=\"button\" class=\"btn-secondary\" onclick=\"showSection('brands')\">Cancel</button>\n                    <button type=\"submit\" class=\"btn-primary\">Create Brand</button>\n                </div>\n            </form>\n        </div>\n    </div>\n\n    <!-- Brand Edit Modal -->\n    <div id=\"edit-modal\" class=\"modal\">\n        <div class=\"modal-content\">\n            <div class=\"modal-header\">\n                <h2>Edit Brand</h2>\n                <span class=\"close\" onclick=\"closeModal()\">&times;</span>\n            </div>\n            <form id=\"edit-brand-form\">\n                <div class=\"form-group\">\n                    <label for=\"edit-brand-name\">Brand Name</label>\n                    <input type=\"text\" id=\"edit-brand-name\" required>\n                </div>\n                <div class=\"form-group\">\n                    <label for=\"edit-brand-tagline\">Tagline</label>\n                    <input type=\"text\" id=\"edit-brand-tagline\" required>\n                </div>\n                <div class=\"form-group\">\n                    <label for=\"edit-brand-description\">Description</label>\n                    <textarea id=\"edit-brand-description\" required></textarea>\n                </div>\n                <div class=\"form-actions\">\n                    <button type=\"button\" class=\"btn-secondary\" onclick=\"closeModal()\">Cancel</button>\n                    <button type=\"submit\" class=\"btn-primary\">Save Changes</button>\n                </div>\n            </form>\n        </div>\n    </div>\n\n    <script>\n        let currentEditingBrand = null;\n        \n        // Initialize WebSocket connection\n        function initWebSocket() {\n            // WebSocket implementation here\n        }\n\n        // Show section\n        function showSection(section) {\n            document.querySelectorAll('.content').forEach(el => el.style.display = 'none');\n            document.getElementById(section + '-section').style.display = 'block';\n            \n            document.querySelectorAll('.nav button').forEach(btn => btn.classList.remove('active'));\n            event.target.classList.add('active');\n            \n            if (section === 'brands') {\n                loadBrands();\n            } else if (section === 'templates') {\n                loadTemplates();\n            }\n        }\n\n        // Load brands\n        async function loadBrands() {\n            try {\n                const response = await fetch('/api/brands');\n                const data = await response.json();\n                const grid = document.getElementById('brands-grid');\n                \n                grid.innerHTML = data.brands.map(brand => `\n                    <div class=\"card\">\n                        <h3>${brand.name}</h3>\n                        <p><strong>Type:</strong> ${brand.type}</p>\n                        <p><strong>Theme:</strong> ${brand.theme}</p>\n                        <p><strong>Status:</strong> <span class=\"status ${brand.status}\">${brand.status}</span></p>\n                        <p><strong>Version:</strong> ${brand.version}</p>\n                        <button onclick=\"editBrand('${brand.id}')\">Edit</button>\n                        <button class=\"delete\" onclick=\"deleteBrand('${brand.id}')\">Delete</button>\n                    </div>\n                `).join('');\n            } catch (error) {\n                console.error('Error loading brands:', error);\n            }\n        }\n\n        // Load templates\n        async function loadTemplates() {\n            try {\n                const response = await fetch('/api/templates');\n                const data = await response.json();\n                const grid = document.getElementById('templates-grid');\n                \n                grid.innerHTML = data.templates.map(template => `\n                    <div class=\"card\">\n                        <h3>${template.name}</h3>\n                        <p><strong>Type:</strong> ${template.type}</p>\n                        <p><strong>Theme:</strong> ${template.theme}</p>\n                        <p><strong>Description:</strong> ${template.description}</p>\n                        <p><strong>Tagline:</strong> ${template.tagline}</p>\n                        ${template.hasPreview ? '<p><strong>Preview:</strong> Available</p>' : '<p><strong>Preview:</strong> Not available</p>'}\n                        <button onclick=\"createFromTemplate('${template.id}')\">Create from Template</button>\n                    </div>\n                `).join('');\n            } catch (error) {\n                console.error('Error loading templates:', error);\n            }\n        }\n\n        // Edit brand\n        function editBrand(brandId) {\n            currentEditingBrand = brandId;\n            // Load brand data and populate form\n            fetch(`/api/brands/${brandId}`)\n                .then(response => response.json())\n                .then(data => {\n                    document.getElementById('edit-brand-name').value = data.config.name;\n                    document.getElementById('edit-brand-tagline').value = data.config.tagline;\n                    document.getElementById('edit-brand-description').value = data.config.description;\n                    document.getElementById('edit-modal').style.display = 'block';\n                });\n        }\n\n        // Delete brand\n        async function deleteBrand(brandId) {\n            if (confirm('Are you sure you want to delete this brand?')) {\n                try {\n                    const response = await fetch(`/api/brands/${brandId}`, {\n                        method: 'DELETE'\n                    });\n                    const data = await response.json();\n                    if (data.success) {\n                        loadBrands();\n                    } else {\n                        alert('Error deleting brand: ' + data.error);\n                    }\n                } catch (error) {\n                    alert('Error deleting brand: ' + error.message);\n                }\n            }\n        }\n\n        // Create from template\n        function createFromTemplate(templateId) {\n            alert('Creating from template: ' + templateId);\n            // Implement template-based brand creation\n        }\n\n        // Close modal\n        function closeModal() {\n            document.getElementById('edit-modal').style.display = 'none';\n            currentEditingBrand = null;\n        }\n\n        // Handle create brand form\n        document.getElementById('create-brand-form').addEventListener('submit', async function(e) {\n            e.preventDefault();\n            \n            const formData = {\n                name: document.getElementById('brand-name').value,\n                type: document.getElementById('brand-type').value,\n                theme: document.getElementById('brand-theme').value,\n                tagline: document.getElementById('brand-tagline').value,\n                description: document.getElementById('brand-description').value,\n                version: '1.0.0',\n                created_at: Date.now(),\n                updated_at: Date.now()\n            };\n            \n            try {\n                const response = await fetch('/api/brands', {\n                    method: 'POST',\n                    headers: {\n                        'Content-Type': 'application/json'\n                    },\n                    body: JSON.stringify(formData)\n                });\n                \n                const data = await response.json();\n                if (data.success) {\n                    showSection('brands');\n                    loadBrands();\n                } else {\n                    alert('Error creating brand: ' + data.error);\n                }\n            } catch (error) {\n                alert('Error creating brand: ' + error.message);\n            }\n        });\n\n        // Handle edit brand form\n        document.getElementById('edit-brand-form').addEventListener('submit', async function(e) {\n            e.preventDefault();\n            \n            const formData = {\n                name: document.getElementById('edit-brand-name').value,\n                tagline: document.getElementById('edit-brand-tagline').value,\n                description: document.getElementById('edit-brand-description').value,\n                updated_at: Date.now()\n            };\n            \n            try {\n                const response = await fetch(`/api/brands/${currentEditingBrand}`, {\n                    method: 'POST',\n                    headers: {\n                        'Content-Type': 'application/json'\n                    },\n                    body: JSON.stringify(formData)\n                });\n                \n                const data = await response.json();\n                if (data.success) {\n                    closeModal();\n                    loadBrands();\n                } else {\n                    alert('Error updating brand: ' + data.error);\n                }\n            } catch (error) {\n                alert('Error updating brand: ' + error.message);\n            }\n        });\n\n        // Initialize on load\n        document.addEventListener('DOMContentLoaded', function() {\n            initWebSocket();\n            showSection('brands');\n        });\n    </script>\n</body>\n</html>";
+}
+
+pub fn generate_navigation_html(navigation: []NavigationItem) -> str {
+    var result = "";
+    
+    for (var item in navigation) {
+        result = result + "<button onclick=\"showSection('" + item.id + "')\">" + item.icon + " " + item.name + "</button>\n";
+    }
+    
+    return result;
+}
+
+// === QUICK START ===
+pub fn quick_start_create_brand() -> BrandResult {
+    // Interactive brand creation
+    console.log("🎨 Welcome to TURBOTBOT White Label Quick Start!");
+    
+    // Show available templates
+    console.log("\n🎨 Available Templates:");
+    show_templates();
+    
+    // Get user input
+    var name = get_user_input("Brand name: ");
+    var template_id = get_user_input("Select template (business/luxury/tech/health/education): ");
+    var tagline = get_user_input("Tagline: ");
+    var description = get_user_input("Description: ");
+    var primary_color = get_user_input("Primary color (hex): ");
+    var secondary_color = get_user_input("Secondary color (hex): ");
+    
+    // Create brand data
+    var brand_data = BrandData{
+        name: name,
+        tagline: tagline,
+        description: description,
+        primary_color: primary_color,
+        secondary_color: secondary_color,
+        accent_color: "",
+        font_family: ""
+    };
+    
+    // Create brand from template
+    return create_brand_from_template(template_id, brand_data);
+}
+
+pub fn show_templates() {
+    var templates = [
+        TemplateSummary{
+            id: "business",
+            name: "Business Concierge",
+            type: "business",
+            theme: "business",
+            version: "1.0.0",
+            has_preview: true,
+            description: "Professional business services",
+            tagline: "Professional Business Services"
+        },
+        TemplateSummary{
+            id: "luxury",
+            name: "Luxury Concierge",
+            type: "luxury",
+            theme: "luxury",
+            version: "1.0.0",
+            has_preview: true,
+            description: "Ultra-luxury services",
+            tagline: "Exquisite Luxury Services"
+        },
+        TemplateSummary{
+            id: "tech",
+            name: "Tech Concierge",
+            type: "tech",
+            theme: "tech",
+            version: "1.0.0",
+            has_preview: true,
+            description: "Technology-powered services",
+            tagline: "Technology-Enabled Services"
+        },
+        TemplateSummary{
+            id: "health",
+            name: "Health Concierge",
+            type: "health",
+            theme: "health",
+            version: "1.0.0",
+            has_preview: true,
+            description: "Health and wellness services",
+            tagline: "Health & Wellness Services"
+        },
+        TemplateSummary{
+            id: "education",
+            name: "Education Concierge",
+            type: "education",
+            theme: "education",
+            version: "1.0.0",
+            has_preview: true,
+            description: "Educational support services",
+            tagline: "Educational Excellence Services"
+        }
+    ];
+    
+    for (var i = 0; i < templates.length; i++) {
+        var template = templates[i];
+        console.log((i + 1) + ". " + template.icon + " " + template.name);
+        console.log("   " + template.description);
+        console.log("   Tagline: " + template.tagline + "\n");
+    }
+}
+
+// === RESULT STRUCTURES ===
+pub struct ManagerResult {
+    pub success: bool,
+    pub config: ManagerConfig,
+    pub state: ManagerState
+}
+
+pub struct BrandResult {
+    pub success: bool,
+    pub brand_id: str,
+    pub error: str
+}
+
+pub struct UpdateResult {
+    pub success: bool,
+    pub message: str,
+    pub error: str
+}
+
+pub struct DeleteResult {
+    pub success: bool,
+    pub message: str,
+    pub error: str
+}
+
+pub struct DeployResult {
+    pub success: bool,
+    pub message: str,
+    pub error: str
+}
+
+pub struct BrandData {
+    pub name: str,
+    pub tagline: str,
+    pub description: str,
+    pub primary_color: str,
+    pub secondary_color: str,
+    pub accent_color: str,
+    pub font_family: str
+}
+
+// === TESTS ===
+manager_initialization {
+    var result = init_manager();
+    assert result.success == true;
+    assert result.config.version == MANAGER_VERSION;
+    assert result.config.port == MANAGER_PORT;
+}
+
+brand_creation_from_template {
+    var brand_data = BrandData{
+        name: "Test Brand",
+        tagline: "Test Tagline",
+        description: "Test Description",
+        primary_color: "#2563eb",
+        secondary_color: "#64748b",
+        accent_color: "",
+        font_family: ""
+    };
+    
+    var result = create_brand_from_template("business", brand_data);
+    assert result.success == true;
+    assert result.brand_id != "";
+}
+
+brand_deployment {
+    var result = deploy_brand("test_brand", "local");
+    assert result.success == true;
+}
+
+dashboard_generation {
+    var config = create_dashboard_config();
+    var html = generate_dashboard_html(config);
+    assert html.contains("TURBOTBOT White Label Manager");
+    assert html.contains("Brands");
+    assert html.contains("Templates");
+}
+
+quick_start_brand_creation {
+    var result = quick_start_create_brand();
+    assert result.success == true;
+    assert result.brand_id != "";
+}

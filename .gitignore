@@ -1,0 +1,6 @@
+.DS_Store
+*.log
+
+# Local-only pinned checks. Authored code in the t27 family is .t27 only
+# (only-t27 law), so the hand-written JS check script stays out of commits.
+/tests/

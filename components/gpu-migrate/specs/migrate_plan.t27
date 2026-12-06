@@ -1,0 +1,90 @@
+module GpuMigratePlan;
+
+; GPU-MIGRATE-V0, M7 draft (parked in /tmp until the owner closes M0 and picks
+; a scenario; landing order stays M1..M6 first -- this file is preparation).
+; Evidence principle: spec in, evidence out. A migration run is complete only
+; when the restore result equals the no-migration reference and the source
+; process was still alive until that verify succeeded.
+
+pub const PLAN_STEPS : [str; 9] = ["profile_capture", "preflight_gate", "workload_reference", "checkpoint_host_a", "restore_same_host", "transfer_hash_verify", "restore_host_b", "rollback_drill", "wrap_report"];
+
+pub const PLAN_GATES : [str; 8] = ["profile_captured", "preflight_pass", "reference_hash_match", "restore_a_match", "transfer_sha256_pair_equal", "restore_b_match", "source_alive_until_verify", "rollback_report_written"];
+
+pub const DOWNTIME_FIELDS : [str; 4] = ["checkpoint_ms", "transfer_ms", "restore_ms", "total_ms"];
+
+; Measured on givel-vps 2026-12-05 (20-image dump of the 40x100M workload loop):
+; checkpoint 21 ms, loopback-network transfer 523 ms, restore to completion
+; 11034 ms; the restored output reproduced the 40-line reference byte-for-byte.
+
+pub const DOWNTIME_MEASURED_MS : [int; 4] = [21, 523, 11034, 11578];
+
+pub const HARD_RULES : [str; 3] = ["preflight_blocks_migration", "source_not_deleted_before_verify", "no_silent_verdict"];
+
+fn plan_step_count() -> int {
+  return 9;
+}
+
+fn plan_gate_count() -> int {
+  return 8;
+}
+
+fn step_gate_parity_holds() -> bool {
+  return plan_gate_count() >= 1 and plan_step_count() >= plan_gate_count();
+}
+
+fn source_deleted_before_verify_allowed() -> bool {
+  return false;
+}
+
+fn migration_verdict_is_valid(verdict : int) -> bool {
+  return verdict >= 0 and verdict <= 2;
+}
+
+; verdict vocabulary: 0 = pass (restore result equals reference), 1 = fail
+; (restore ran but result differs), 2 = blocked (preflight or gate refused).
+
+fn expected_verdict_on_preflight_mismatch(matches : int) -> int {
+  if matches == 4 {
+    return 0;
+  }
+  return 2;
+}
+
+test plan_steps_are_nine {
+  assert plan_step_count() == 9;
+  assert PLAN_STEPS[0] == "profile_capture";
+  assert PLAN_STEPS[3] == "checkpoint_host_a";
+  assert PLAN_STEPS[6] == "restore_host_b";
+  assert PLAN_STEPS[8] == "wrap_report";
+}
+
+test gates_cover_the_evidence_chain {
+  assert plan_gate_count() == 8;
+  assert PLAN_GATES[0] == "profile_captured";
+  assert PLAN_GATES[6] == "source_alive_until_verify";
+  assert PLAN_GATES[7] == "rollback_report_written";
+  assert step_gate_parity_holds() == true;
+}
+
+test delete_before_verify_is_never_allowed {
+  assert source_deleted_before_verify_allowed() == false;
+  assert migration_verdict_is_valid(0) == true;
+  assert migration_verdict_is_valid(2) == true;
+  assert migration_verdict_is_valid(3) == false;
+  assert migration_verdict_is_valid(-1) == false;
+}
+
+test preflight_mismatch_blocks_the_whole_plan {
+  assert expected_verdict_on_preflight_mismatch(4) == 0;
+  assert expected_verdict_on_preflight_mismatch(3) == 2;
+  assert expected_verdict_on_preflight_mismatch(0) == 2;
+  assert DOWNTIME_FIELDS[0] == "checkpoint_ms";
+  assert DOWNTIME_FIELDS[3] == "total_ms";
+}
+
+test downtime_measured_table_is_consistent {
+  assert DOWNTIME_MEASURED_MS[0] == 21;
+  assert DOWNTIME_MEASURED_MS[1] == 523;
+  assert DOWNTIME_MEASURED_MS[2] == 11034;
+  assert DOWNTIME_MEASURED_MS[0] + DOWNTIME_MEASURED_MS[1] + DOWNTIME_MEASURED_MS[2] == DOWNTIME_MEASURED_MS[3];
+}

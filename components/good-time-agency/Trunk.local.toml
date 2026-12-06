@@ -1,0 +1,24 @@
+[build]
+target = "index.html"
+dist = "dist"
+public_url = "/"
+filehash = true
+release = false
+no_opt = true
+
+[serve]
+addresses = ["127.0.0.1", "0.0.0.0"]
+port = 8080
+open = false
+
+[[proxy]]
+backend = "http://127.0.0.1:3000/"
+rewrite = "/api/"
+
+[[copy-dir]]
+path = "assets"
+target_path = "assets"
+
+[watch]
+watch = ["src", "index.html"]
+ignore = ["dist", "target", "assets"]

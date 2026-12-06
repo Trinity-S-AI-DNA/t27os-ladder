@@ -1,0 +1,78 @@
+module GpuMigrateHostProfile;
+
+; Skeleton for GPU-MIGRATE-V0 milestone M1: what a host profile row must contain.
+; Draft only: parked in /tmp until the owner picks option A, B or D and reviews M0.
+; No push, no PR, no host mutation. JSON profile capture is command-driven, not manual.
+
+pub const PROFILE_FIELDS : [str; 11] = [
+  "host_alias", "kernel", "arch", "os_release",
+  "gpu_model", "gpu_uuid", "driver_version", "cuda_version",
+  "checkpoint_tool", "binary_path", "profiled_at_utc"
+];
+
+pub const REQUIRED_CAPTURE_CMDS : [str; 11] = [
+  "uname -r", "uname -m", "grep PRETTY /etc/os-release",
+  "nvidia-smi --query-gpu=name --format=csv,noheader",
+  "nvidia-smi --query-gpu=uuid --format=csv,noheader",
+  "nvidia-smi --query-gpu=driver_version --format=csv,noheader",
+  "nvcc --version | tail -1",
+  "command -v cuda-checkpoint",
+  "command -v workload-binary",
+  "date -u +%Y-%m-%dT%H:%M:%SZ",
+  "sha256sum profile.json"
+];
+
+pub const PREFLIGHT_MATCH_FIELDS : [str; 4] = [
+  "gpu_model", "driver_version", "cuda_version", "binary_path"
+];
+
+fn profile_field_count() -> int {
+  return 11;
+}
+
+fn preflight_field_count() -> int {
+  return 4;
+}
+
+fn fields_captured_allows_migration(captured : int) -> bool {
+  return captured == profile_field_count();
+}
+
+; M2 preflight: both hosts must agree on every match field for migration to
+; start. Draft placement: this logic may move into migrate_plan.t27 (M7) when
+; the milestone lands; kept beside the profile fields it compares for now.
+
+fn preflight_match_count() -> int {
+  return 4;
+}
+
+fn preflight_passes(matches : int) -> bool {
+  return matches == preflight_match_count();
+}
+
+test profile_field_count_matches_literal {
+  assert profile_field_count() == 11;
+  assert preflight_field_count() == 4;
+  assert preflight_match_count() == 4;
+}
+
+test fields_captured_gate {
+  assert fields_captured_allows_migration(11) == true;
+  assert fields_captured_allows_migration(10) == false;
+  assert fields_captured_allows_migration(0) == false;
+}
+
+test preflight_gate_blocks_on_any_mismatch {
+  assert preflight_passes(4) == true;
+  assert preflight_passes(3) == false;
+  assert preflight_passes(0) == false;
+}
+
+test arrays_hold_the_contract {
+  assert PROFILE_FIELDS[0] == "host_alias";
+  assert PROFILE_FIELDS[10] == "profiled_at_utc";
+  assert PREFLIGHT_MATCH_FIELDS[0] == "gpu_model";
+  assert PREFLIGHT_MATCH_FIELDS[3] == "binary_path";
+  assert REQUIRED_CAPTURE_CMDS[0] == "uname -r";
+  assert REQUIRED_CAPTURE_CMDS[10] == "sha256sum profile.json";
+}

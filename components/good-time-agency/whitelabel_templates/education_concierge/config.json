@@ -1,0 +1,569 @@
+{
+  "id": "education_concierge_template",
+  "name": "Education Concierge",
+  "type": 4,
+  "theme": "education",
+  "version": "1.0.0",
+  "created_at": 1663084800,
+  "updated_at": 1663084800,
+  
+  "brand_identity": {
+    "logo_url": "https://example.com/education-logo.png",
+    "primary_color": "#7c3aed",
+    "secondary_color": "#6b7280",
+    "accent_color": "#ec4899",
+    "font_family": "Poppins",
+    "tagline": "Educational Excellence Services",
+    "description": "Premium educational support and tutoring services",
+    "mission": "To support educational excellence through personalized service and innovative learning",
+    "values": ["Excellence", "Personalization", "Support", "Innovation", "Growth"]
+  },
+  
+  "service_categories": [
+    {
+      "id": "tutoring",
+      "name": "Academic Tutoring",
+      "icon": "📚",
+      "description": "Personalized academic tutoring and support",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "private_tutor",
+          "name": "Private Tutor",
+          "description": "One-on-one academic tutoring in all subjects",
+          "base_price": 1500,
+          "duration_range": [60, 180],
+          "skills_required": ["teaching", "subject_matter_expert", "patience"],
+          "availability": ["mon", "tue", "wed", "thu", "fri", "sat"],
+          "max_requests_per_day": 12,
+          "rating_required": 4.6
+        },
+        {
+          "id": "exam_prep",
+          "name": "Exam Preparation",
+          "description": "Specialized test preparation and coaching",
+          "base_price": 2000,
+          "duration_range": [90, 240],
+          "skills_required": ["test_prep", "exam_coaching", "study_skills"],
+          "availability": ["mon", "tue", "wed", "thu", "fri", "sat"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.8
+        },
+        {
+          "id": "study_skills",
+          "name": "Study Skills Coaching",
+          "description": "Learning strategies and study techniques",
+          "base_price": 1200,
+          "duration_range": [60, 120],
+          "skills_required": ["study_skills", "learning_coaching", "education"],
+          "availability": ["daily"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.5
+        }
+      ]
+    },
+    {
+      "id": "language_learning",
+      "name": "Language Learning",
+      "icon": "🌍",
+      "description": "Language acquisition and cultural education",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "language_tutoring",
+          "name": "Language Tutoring",
+          "description": "Personalized language instruction",
+          "base_price": 1800,
+          "duration_range": [60, 120],
+          "skills_required": ["language_teaching", "cultural_education", "communication"],
+          "availability": ["daily"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.7
+        },
+        {
+          "id": "cultural_immersion",
+          "name": "Cultural Immersion",
+          "description": "Cultural education and language immersion",
+          "base_price": 2500,
+          "duration_range": [120, 360],
+          "skills_required": ["cultural_education", "language_immersion", "cross_cultural"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.8
+        },
+        {
+          "id": "business_language",
+          "name": "Business Language",
+          "description": "Professional language and communication skills",
+          "base_price": 3000,
+          "duration_range": [90, 180],
+          "skills_required": ["business_language", "professional_communication", "cross_cultural"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.9
+        }
+      ]
+    },
+    {
+      "id": "career_development",
+      "name": "Career Development",
+      "icon": "💼",
+      "description": "Professional skills and career advancement",
+      "enabled": true,
+      "order": 3,
+      "subcategories": [
+        {
+          "id": "career_coaching",
+          "name": "Career Coaching",
+          "description": "Career planning and professional development",
+          "base_price": 3500,
+          "duration_range": [120, 240],
+          "skills_required": ["career_coaching", "professional_development", "mentoring"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.8
+        },
+        {
+          "id": "skill_building",
+          "name": "Skill Building",
+          "description": "Professional skills development and training",
+          "base_price": 2800,
+          "duration_range": [180, 360],
+          "skills_required": ["skill_development", "training", "professional_growth"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.7
+        },
+        {
+          "id": "networking",
+          "name": "Professional Networking",
+          "description": "Networking strategies and relationship building",
+          "base_price": 2200,
+          "duration_range": [90, 180],
+          "skills_required": ["networking", "relationship_building", "professional_skills"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.6
+        }
+      ]
+    },
+    {
+      "id": "specialized_education",
+      "name": "Specialized Education",
+      "icon": "🎓",
+      "description": "Advanced and specialized educational programs",
+      "enabled": true,
+      "order": 4,
+      "subcategories": [
+        {
+          "id": "stem_education",
+          "name": "STEM Education",
+          "description": "Science, Technology, Engineering, and Mathematics programs",
+          "base_price": 4000,
+          "duration_range": [180, 480],
+          "skills_required": ["stem", "education", "technical_skills"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.9
+        },
+        {
+          "id": "arts_education",
+          "name": "Arts & Culture",
+          "description": "Fine arts and cultural education programs",
+          "base_price": 3200,
+          "duration_range": [120, 360],
+          "skills_required": ["arts_education", "cultural_arts", "creative_skills"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.8
+        },
+        {
+          "id": "continuing_education",
+          "name": "Continuing Education",
+          "description": "Lifelong learning and professional development",
+          "base_price": 2800,
+          "duration_range": [240, 720],
+          "skills_required": ["continuing_education", "adult_learning", "professional_development"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.7
+        }
+      ]
+    }
+  ],
+  
+  "pricing_tiers": [
+    {
+      "id": "education_basic",
+      "name": "Education Basic",
+      "description": "Standard educational services and support",
+      "multiplier": 1.0,
+      "features": ["Standard support", "Business hours", "Basic educational programs"],
+      "support_level": "basic",
+      "response_time": 240
+    },
+    {
+      "id": "education_premium",
+      "name": "Education Premium",
+      "description": "Premium educational service with personalized attention",
+      "multiplier": 1.5,
+      "features": ["Priority support", "Custom curriculum", "Progress tracking", "Parent consultations"],
+      "support_level": "premium",
+      "response_time": 120
+    },
+    {
+      "id": "education_elite",
+      "name": "Education Elite",
+      "description": "Comprehensive educational excellence program",
+      "multiplier": 2.5,
+      "features": ["Dedicated educators", "Custom learning plans", "24/7 support", "Advanced progress tracking"],
+      "support_level": "elite",
+      "response_time": 60
+    }
+  ],
+  
+  "urgency_levels": [
+    {
+      "id": "exam_prep",
+      "name": "Exam Preparation",
+      "description": "Urgent exam preparation support",
+      "multiplier": 1.2,
+      "max_response_time": 480,
+      "availability": ["exam_season"]
+    },
+    {
+      "id": "urgent",
+      "name": "Urgent",
+      "description": "Priority educational support",
+      "multiplier": 1.1,
+      "max_response_time": 240,
+      "availability": ["business_hours"]
+    },
+    {
+      "id": "standard",
+      "name": "Standard",
+      "description": "Regular educational timeframe",
+      "multiplier": 1.0,
+      "max_response_time": 720,
+      "availability": ["business_hours"]
+    }
+  ],
+  
+  "ui_components": {
+    "welcome_message": "🎓 Welcome to Education Concierge! Your partner in educational excellence and lifelong learning. How can we support your learning journey today?",
+    "help_message": "📚 Education Concierge offers academic tutoring, language learning, career development, and specialized education programs. Select a category to begin your educational journey.",
+    "error_messages": [
+      "❌ Educational services temporarily unavailable. Please try again later.",
+      "⚠️ We're experiencing high demand. Your educational success is our priority.",
+      "🚫 Unable to process your request at this time. Please contact our education team."
+    ],
+    "success_messages": [
+      "✅ Your educational request has been successfully submitted!",
+      "🎉 Welcome to excellence in education!",
+      "📝 Your educational service request is now being processed with care."
+    ],
+    "confirmation_messages": [
+      "🎓 Please confirm your educational service details below.",
+      "💭 Review your selection before we proceed with your learning journey.",
+      "✅ Ready to confirm your educational service?"
+    ],
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {"text": "📚 Academic Tutoring", "callback_data": "tutoring", "style": "primary"},
+            {"text": "🌍 Language Learning", "callback_data": "language_learning", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "💼 Career Development", "callback_data": "career_development", "style": "secondary"},
+            {"text": "🎓 Specialized Education", "callback_data": "specialized_education", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "📞 Education Support", "callback_data": "contact", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ],
+      "service_menu": [
+        {
+          "buttons": [
+            {"text": "🎓 Request Service", "callback_data": "request_service", "style": "primary"},
+            {"text": "ℹ️ Educational Details", "callback_data": "service_details", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "⏰ Schedule Session", "callback_data": "schedule", "style": "secondary"},
+            {"text": "💰 Educational Pricing", "callback_data": "pricing", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🔙 Back to Categories", "callback_data": "back_to_categories", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ]
+    },
+    "color_scheme": {
+      "primary": "#7c3aed",
+      "secondary": "#6b7280",
+      "accent": "#ec4899",
+      "background": "#faf5ff",
+      "text": "#4c1d95",
+      "success": "#10b981",
+      "warning": "#f59e0b",
+      "danger": "#ef4444"
+    },
+    "animations": []
+  },
+  
+  "chat_flow": {
+    "steps": [
+      {
+        "id": "welcome",
+        "name": "Education Welcome",
+        "description": "Learning-focused greeting",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": ["category_selection"],
+        "timeout": 0,
+        "retry_count": 0
+      },
+      {
+        "id": "category_selection",
+        "name": "Category Selection",
+        "description": "User selects educational service category",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["subcategory_selection"],
+        "timeout": 120,
+        "retry_count": 2
+      },
+      {
+        "id": "subcategory_selection",
+        "name": "Subcategory Selection",
+        "description": "User selects specific educational service",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["urgency_selection"],
+        "timeout": 90,
+        "retry_count": 2
+      },
+      {
+        "id": "urgency_selection",
+        "name": "Urgency Selection",
+        "description": "User selects educational urgency level",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["educational_details"],
+        "timeout": 60,
+        "retry_count": 1
+      },
+      {
+        "id": "educational_details",
+        "name": "Educational Details",
+        "description": "Collect educational requirements and goals",
+        "type": "input",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["confirmation"],
+        "timeout": 300,
+        "retry_count": 2
+      },
+      {
+        "id": "confirmation",
+        "name": "Confirmation",
+        "description": "Final confirmation of educational service",
+        "type": "confirmation",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["completion"],
+        "timeout": 120,
+        "retry_count": 1
+      },
+      {
+        "id": "completion",
+        "name": "Completion",
+        "description": "Educational service request completed",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": [],
+        "timeout": 0,
+        "retry_count": 0
+      }
+    ],
+    "triggers": [
+      {
+        "condition": "learning_goal == 'exam_preparation'",
+        "action": "assign_exam_specialist",
+        "priority": 20
+      },
+      {
+        "condition": "student_level == 'advanced'",
+        "action": "assign_advanced_tutor",
+        "priority": 15
+      }
+    ],
+    "fallbacks": [
+      {
+        "error_type": "no_response",
+        "response": "🎓 Our education team is here to support your learning journey. Would you like to continue with your educational service request?",
+        "next_step": "category_selection"
+      },
+      {
+        "error_type": "invalid_input",
+        "response": "⚠️ We're committed to your educational success. Please provide the necessary information or select from available options.",
+        "next_step": "retry_step"
+      }
+    ]
+  },
+  
+  "integrations": {
+    "payment": {
+      "provider": "stripe",
+      "enabled": true,
+      "currencies": ["USD", "EUR", "GBP"],
+      "methods": ["card", "bank_transfer", "apple_pay", "google_pay"],
+      "webhook_url": "https://education-concierge.example.com/webhook/payment",
+      "test_mode": false
+    },
+    "calendar": {
+      "provider": "google_calendar",
+      "enabled": true,
+      "sync_interval": 180,
+      "timezone": "UTC",
+      "working_hours": ["08:00", "20:00"]
+    },
+    "crm": {
+      "provider": "salesforce",
+      "enabled": true,
+      "sync_fields": ["name", "email", "phone", "educational_goals", "learning_preferences"],
+      "update_interval": 300,
+      "lead_scoring": true
+    },
+    "analytics": {
+      "provider": "google_analytics",
+      "enabled": true,
+      "events": ["education_request", "session_booked", "learning_progress", "achievement_milestone"],
+      "custom_metrics": ["learning_outcomes", "student_satisfaction", "skill_improvement"],
+      "reporting_interval": 1800
+    },
+    "ai": {
+      "provider": "openai",
+      "enabled": true,
+      "model": "gpt-4",
+      "api_key": "sk-education-api-key",
+      "max_tokens": 2500,
+      "temperature": 0.3
+    }
+  },
+  
+  "business_rules": {
+    "max_concurrent_requests": 25,
+    "max_requests_per_user": 100,
+    "request_timeout": 300,
+    "auto_assignment": true,
+    "quality_checks": true,
+    "approval_required": false,
+    "cancellation_policy": "24-hour notice required for cancellations. 50% refund for cancellations 24-48 hours before. No refund for last-minute cancellations.",
+    "refund_policy": "Full refund for services not rendered. Pro-rated refund based on sessions completed for partially rendered services.",
+    "service_level_agreement": "99.5% service availability. Business hours support for all services. 24/7 support for emergency educational needs."
+  },
+  
+  "compliance": {
+    "data_retention": 2555,
+    "gdpr_compliant": true,
+    "ccpa_compliant": true,
+    "encryption": true,
+    "audit_logging": true,
+    "data_processing": [
+      {
+        "purpose": "Educational service delivery",
+        "legal_basis": "Contract",
+        "retention_period": 2555,
+        "third_party_sharing": false
+      },
+      {
+        "purpose": "Educational progress tracking",
+        "legal_basis": "Legitimate interest",
+        "retention_period": 2555,
+        "third_party_sharing": false
+      }
+    ]
+  },
+  
+  "deployment": {
+    "environment": "production",
+    "platform": "railway",
+    "regions": ["us-east-1", "eu-west-1"],
+    "scaling": {
+      "min_instances": 4,
+      "max_instances": 20,
+      "auto_scaling": true,
+      "scaling_threshold": 0.7,
+      "cooldown_period": 180
+    },
+    "backup": {
+      "enabled": true,
+      "frequency": 12,
+      "retention": 60,
+      "encryption": true,
+      "geographic_distribution": true
+    },
+    "security": {
+      "ssl_enabled": true,
+      "rate_limiting": true,
+      "ddos_protection": true,
+      "api_key_required": true,
+      "ip_whitelist": []
+    }
+  },
+  
+  "monitoring": {
+    "enabled": true,
+    "metrics": ["requests", "response_time", "errors", "cpu", "memory", "learning_outcomes", "student_satisfaction"],
+    "alerts": [
+      {
+        "name": "High Error Rate",
+        "condition": "error_rate > 0.02",
+        "threshold": 0.02,
+        "severity": "critical",
+        "notification_channels": ["email", "slack"]
+      },
+      {
+        "name": "Slow Response Time",
+        "condition": "response_time > 300",
+        "threshold": 300,
+        "severity": "warning",
+        "notification_channels": ["email", "slack"]
+      },
+      {
+        "name": "Low Satisfaction",
+        "condition": "satisfaction_score < 4.5",
+        "threshold": 4.5,
+        "severity": "warning",
+        "notification_channels": ["email", "slack"]
+      }
+    ],
+    "logging": {
+      "level": "info",
+      "format": "json",
+      "retention": 60,
+      "rotation": 24,
+      "sensitive_data_masking": true
+    },
+    "uptime_monitoring": true
+  }
+}

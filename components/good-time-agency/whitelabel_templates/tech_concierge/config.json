@@ -1,0 +1,569 @@
+{
+  "id": "tech_concierge_template",
+  "name": "Tech Concierge",
+  "type": 2,
+  "theme": "tech",
+  "version": "1.0.0",
+  "created_at": 1663084800,
+  "updated_at": 1663084800,
+  
+  "brand_identity": {
+    "logo_url": "https://example.com/tech-logo.png",
+    "primary_color": "#059669",
+    "secondary_color": "#6b7280",
+    "accent_color": "#3b82f6",
+    "font_family": "SF Mono",
+    "tagline": "Technology-Enabled Services",
+    "description": "Technology-powered concierge services for the digital age",
+    "mission": "To leverage cutting-edge technology for exceptional service delivery",
+    "values": ["Innovation", "Efficiency", "Reliability", "Automation", "Future-focused"]
+  },
+  
+  "service_categories": [
+    {
+      "id": "smart_home",
+      "name": "Smart Home Services",
+      "icon": "🏠",
+      "description": "Smart home automation and technical support",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "home_automation",
+          "name": "Home Automation Setup",
+          "description": "Complete smart home installation and configuration",
+          "base_price": 3000,
+          "duration_range": [120, 480],
+          "skills_required": ["iot", "automation", "programming", "electrical"],
+          "availability": ["mon", "wed", "fri"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.5
+        },
+        {
+          "id": "voice_control",
+          "name": "Voice Control Systems",
+          "description": "Voice assistant integration and setup",
+          "base_price": 2000,
+          "duration_range": [90, 360],
+          "skills_required": ["voice_ai", "integration", "programming"],
+          "availability": ["tue", "thu", "sat"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.4
+        },
+        {
+          "id": "security_systems",
+          "name": "Smart Security Systems",
+          "description": "Advanced security system installation and monitoring",
+          "base_price": 4500,
+          "duration_range": [180, 600],
+          "skills_required": ["security", "networking", "automation"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.7
+        }
+      ]
+    },
+    {
+      "id": "digital_life",
+      "name": "Digital Life Management",
+      "icon": "💻",
+      "description": "Digital organization and technology management",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "digital_organizer",
+          "name": "Digital Organization",
+          "description": "Digital file organization and system optimization",
+          "base_price": 1500,
+          "duration_range": [60, 240],
+          "skills_required": ["organization", "system_admin", "data_management"],
+          "availability": ["daily"],
+          "max_requests_per_day": 12,
+          "rating_required": 4.3
+        },
+        {
+          "id": "cloud_management",
+          "name": "Cloud Services Management",
+          "description": "Cloud storage and service optimization",
+          "base_price": 2500,
+          "duration_range": [120, 480],
+          "skills_required": ["cloud", "aws", "azure", "google_cloud"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.6
+        },
+        {
+          "id": "cybersecurity",
+          "name": "Cybersecurity Audit",
+          "description": "Comprehensive security assessment and protection",
+          "base_price": 4000,
+          "duration_range": [180, 720],
+          "skills_required": ["cybersecurity", "penetration_testing", "network_security"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.8
+        }
+      ]
+    },
+    {
+      "id": "tech_support",
+      "name": "Technical Support",
+      "icon": "🔧",
+      "description": "Comprehensive technical assistance and troubleshooting",
+      "enabled": true,
+      "order": 3,
+      "subcategories": [
+        {
+          "id": "remote_support",
+          "name": "Remote Technical Support",
+          "description": "Remote troubleshooting and problem solving",
+          "base_price": 1000,
+          "duration_range": [30, 120],
+          "skills_required": ["troubleshooting", "remote_support", "communication"],
+          "availability": ["24/7"],
+          "max_requests_per_day": 20,
+          "rating_required": 4.2
+        },
+        {
+          "id": "device_setup",
+          "name": "Device Setup & Configuration",
+          "description": "New device setup and optimization",
+          "base_price": 800,
+          "duration_range": [45, 180],
+          "skills_required": ["device_setup", "configuration", "optimization"],
+          "availability": ["daily"],
+          "max_requests_per_day": 15,
+          "rating_required": 4.1
+        },
+        {
+          "id": "data_recovery",
+          "name": "Data Recovery Services",
+          "description": "Professional data recovery and backup solutions",
+          "base_price": 3500,
+          "duration_range": [120, 480],
+          "skills_required": ["data_recovery", "forensics", "backup_systems"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.7
+        }
+      ]
+    },
+    {
+      "id": "innovation",
+      "name": "Innovation Lab",
+      "icon": "🚀",
+      "description": "Cutting-edge technology and innovation services",
+      "enabled": true,
+      "order": 4,
+      "subcategories": [
+        {
+          "id": "ai_consulting",
+          "name": "AI Integration Consulting",
+          "description": "Artificial intelligence implementation and optimization",
+          "base_price": 6000,
+          "duration_range": [240, 960],
+          "skills_required": ["ai", "machine_learning", "data_science"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.9
+        },
+        {
+          "id": "iot_development",
+          "name": "IoT Development",
+          "description": "Internet of Things solutions development",
+          "base_price": 8000,
+          "duration_range": [480, 1920],
+          "skills_required": ["iot", "embedded_systems", "firmware"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 2,
+          "rating_required": 4.8
+        },
+        {
+          "id": "blockchain_consulting",
+          "name": "Blockchain Solutions",
+          "description": "Blockchain implementation and consulting",
+          "base_price": 7500,
+          "duration_range": [360, 1200],
+          "skills_required": ["blockchain", "cryptography", "smart_contracts"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 2,
+          "rating_required": 4.7
+        }
+      ]
+    }
+  ],
+  
+  "pricing_tiers": [
+    {
+      "id": "tech_basic",
+      "name": "Tech Basic",
+      "description": "Standard technical support and services",
+      "multiplier": 1.0,
+      "features": ["Standard support", "Business hours", "Remote assistance"],
+      "support_level": "basic",
+      "response_time": 120
+    },
+    {
+      "id": "tech_pro",
+      "name": "Tech Pro",
+      "description": "Premium technical service with priority support",
+      "multiplier": 2.0,
+      "features": ["Priority support", "Extended hours", "Custom solutions", "24/7 monitoring"],
+      "support_level": "professional",
+      "response_time": 60
+    },
+    {
+      "id": "tech_elite",
+      "name": "Tech Elite",
+      "description": "Enterprise-grade technical solutions",
+      "multiplier": 3.5,
+      "features": ["Dedicated team", "Custom development", "24/7 premium support", "SLA guarantee"],
+      "support_level": "elite",
+      "response_time": 15
+    }
+  ],
+  
+  "urgency_levels": [
+    {
+      "id": "tech_emergency",
+      "name": "Tech Emergency",
+      "description": "Technology emergency support",
+      "multiplier": 1.5,
+      "max_response_time": 60,
+      "availability": ["24/7"]
+    },
+    {
+      "id": "urgent",
+      "name": "Urgent",
+      "description": "High priority technical support",
+      "multiplier": 1.2,
+      "max_response_time": 120,
+      "availability": ["business_hours"]
+    },
+    {
+      "id": "standard",
+      "name": "Standard",
+      "description": "Regular technical service timeframe",
+      "multiplier": 1.0,
+      "max_response_time": 240,
+      "availability": ["business_hours"]
+    }
+  ],
+  
+  "ui_components": {
+    "welcome_message": "🚀 Welcome to Tech Concierge! Your technology partner for all things digital. How can we help you today?",
+    "help_message": "💻 Tech Concierge offers smart home services, digital life management, technical support, and innovation solutions. Select a category to get started!",
+    "error_messages": [
+      "❌ System error: Unable to process your request at this time.",
+      "⚠️ Technical issue detected. Please try again or contact support.",
+      "🚫 Service temporarily unavailable. Our technical team is working on it."
+    ],
+    "success_messages": [
+      "✅ Technical request successfully processed!",
+      "🎉 Welcome to the future of service delivery!",
+      "📝 Your tech support request is now in the system."
+    ],
+    "confirmation_messages": [
+      "🔧 Please confirm your technical service details below.",
+      "💻 Review your selection before we proceed with implementation.",
+      "✅ Ready to confirm your technical solution?"
+    ],
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {"text": "🏠 Smart Home", "callback_data": "smart_home", "style": "primary"},
+            {"text": "💻 Digital Life", "callback_data": "digital_life", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🔧 Tech Support", "callback_data": "tech_support", "style": "secondary"},
+            {"text": "🚀 Innovation Lab", "callback_data": "innovation", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "📞 Tech Support", "callback_data": "contact", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ],
+      "service_menu": [
+        {
+          "buttons": [
+            {"text": "🚀 Request Service", "callback_data": "request_service", "style": "primary"},
+            {"text": "ℹ️ Technical Details", "callback_data": "service_details", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "⏰ Schedule Setup", "callback_data": "schedule", "style": "secondary"},
+            {"text": "💰 Technical Pricing", "callback_data": "pricing", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🔙 Back to Categories", "callback_data": "back_to_categories", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ]
+    },
+    "color_scheme": {
+      "primary": "#059669",
+      "secondary": "#6b7280",
+      "accent": "#3b82f6",
+      "background": "#f9fafb",
+      "text": "#111827",
+      "success": "#10b981",
+      "warning": "#f59e0b",
+      "danger": "#ef4444"
+    },
+    "animations": []
+  },
+  
+  "chat_flow": {
+    "steps": [
+      {
+        "id": "welcome",
+        "name": "Tech Welcome",
+        "description": "Technology-focused greeting",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": ["category_selection"],
+        "timeout": 0,
+        "retry_count": 0
+      },
+      {
+        "id": "category_selection",
+        "name": "Category Selection",
+        "description": "User selects technical service category",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["subcategory_selection"],
+        "timeout": 90,
+        "retry_count": 2
+      },
+      {
+        "id": "subcategory_selection",
+        "name": "Subcategory Selection",
+        "description": "User selects specific technical service",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["urgency_selection"],
+        "timeout": 60,
+        "retry_count": 2
+      },
+      {
+        "id": "urgency_selection",
+        "name": "Urgency Selection",
+        "description": "User selects technical urgency level",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["technical_details"],
+        "timeout": 45,
+        "retry_count": 1
+      },
+      {
+        "id": "technical_details",
+        "name": "Technical Details",
+        "description": "Collect technical specifications and requirements",
+        "type": "input",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["confirmation"],
+        "timeout": 300,
+        "retry_count": 2
+      },
+      {
+        "id": "confirmation",
+        "name": "Confirmation",
+        "description": "Final confirmation of technical service",
+        "type": "confirmation",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["completion"],
+        "timeout": 60,
+        "retry_count": 1
+      },
+      {
+        "id": "completion",
+        "name": "Completion",
+        "description": "Technical service request completed",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": [],
+        "timeout": 0,
+        "retry_count": 0
+      }
+    ],
+    "triggers": [
+      {
+        "condition": "issue_severity == 'critical'",
+        "action": "escalate_to_senior_tech",
+        "priority": 25
+      },
+      {
+        "condition": "service_type == 'ai_integration'",
+        "action": "assign_ai_specialist",
+        "priority": 20
+      }
+    ],
+    "fallbacks": [
+      {
+        "error_type": "no_response",
+        "response": "🤖 Our system is ready to assist you. Would you like to continue with your technical request?",
+        "next_step": "category_selection"
+      },
+      {
+        "error_type": "invalid_input",
+        "response": "⚠️ System error: Invalid input. Please try again or select from available options.",
+        "next_step": "retry_step"
+      }
+    ]
+  },
+  
+  "integrations": {
+    "payment": {
+      "provider": "stripe",
+      "enabled": true,
+      "currencies": ["USD", "EUR", "GBP", "CAD"],
+      "methods": ["card", "bank_transfer", "apple_pay", "google_pay", "crypto"],
+      "webhook_url": "https://tech-concierge.example.com/webhook/payment",
+      "test_mode": false
+    },
+    "calendar": {
+      "provider": "google_calendar",
+      "enabled": true,
+      "sync_interval": 120,
+      "timezone": "UTC",
+      "working_hours": ["07:00", "22:00"]
+    },
+    "crm": {
+      "provider": "salesforce",
+      "enabled": true,
+      "sync_fields": ["name", "email", "phone", "company", "technical_needs", "equipment"],
+      "update_interval": 300,
+      "lead_scoring": true
+    },
+    "analytics": {
+      "provider": "google_analytics",
+      "enabled": true,
+      "events": ["tech_request", "service_complete", "payment_received", "issue_resolved"],
+      "custom_metrics": ["resolution_time", "customer_satisfaction", "system_uptime"],
+      "reporting_interval": 900
+    },
+    "ai": {
+      "provider": "openai",
+      "enabled": true,
+      "model": "gpt-4",
+      "api_key": "sk-tech-api-key",
+      "max_tokens": 2500,
+      "temperature": 0.1
+    }
+  },
+  
+  "business_rules": {
+    "max_concurrent_requests": 50,
+    "max_requests_per_user": 200,
+    "request_timeout": 180,
+    "auto_assignment": true,
+    "quality_checks": true,
+    "approval_required": false,
+    "cancellation_policy": "Free cancellation up to 2 hours before service. 50% refund for cancellations 2-24 hours before. No refund for last-minute cancellations.",
+    "refund_policy": "Full refund for services not rendered. Technical credit for partially rendered services based on work completed.",
+    "service_level_agreement": "99.9% system uptime. 24/7 support for emergency issues. Business hours support for standard services."
+  },
+  
+  "compliance": {
+    "data_retention": 2555,
+    "gdpr_compliant": true,
+    "ccpa_compliant": true,
+    "encryption": true,
+    "audit_logging": true,
+    "data_processing": [
+      {
+        "purpose": "Technical service delivery",
+        "legal_basis": "Contract",
+        "retention_period": 2555,
+        "third_party_sharing": false
+      },
+      {
+        "purpose": "System maintenance",
+        "legal_basis": "Legitimate interest",
+        "retention_period": 180,
+        "third_party_sharing": false
+      }
+    ]
+  },
+  
+  "deployment": {
+    "environment": "production",
+    "platform": "railway",
+    "regions": ["us-east-1", "eu-west-1", "ap-southeast-1"],
+    "scaling": {
+      "min_instances": 5,
+      "max_instances": 25,
+      "auto_scaling": true,
+      "scaling_threshold": 0.7,
+      "cooldown_period": 120
+    },
+    "backup": {
+      "enabled": true,
+      "frequency": 6,
+      "retention": 60,
+      "encryption": true,
+      "geographic_distribution": true
+    },
+    "security": {
+      "ssl_enabled": true,
+      "rate_limiting": true,
+      "ddos_protection": true,
+      "api_key_required": true,
+      "ip_whitelist": []
+    }
+  },
+  
+  "monitoring": {
+    "enabled": true,
+    "metrics": ["requests", "response_time", "errors", "cpu", "memory", "system_uptime", "resolution_rate"],
+    "alerts": [
+      {
+        "name": "High Error Rate",
+        "condition": "error_rate > 0.03",
+        "threshold": 0.03,
+        "severity": "critical",
+        "notification_channels": ["email", "slack", "sms"]
+      },
+      {
+        "name": "Slow Response Time",
+        "condition": "response_time > 180",
+        "threshold": 180,
+        "severity": "warning",
+        "notification_channels": ["email", "slack"]
+      },
+      {
+        "name": "System Degradation",
+        "condition": "system_uptime < 99.5",
+        "threshold": 99.5,
+        "severity": "critical",
+        "notification_channels": ["email", "sms", "slack"]
+      }
+    ],
+    "logging": {
+      "level": "info",
+      "format": "json",
+      "retention": 60,
+      "rotation": 24,
+      "sensitive_data_masking": true
+    },
+    "uptime_monitoring": true
+  }
+}

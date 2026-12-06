@@ -1,0 +1,526 @@
+{
+  "id": "business_concierge_template",
+  "name": "Business Concierge",
+  "type": 0,
+  "theme": "business",
+  "version": "1.0.0",
+  "created_at": 1663084800,
+  "updated_at": 1663084800,
+  
+  "brand_identity": {
+    "logo_url": "https://example.com/business-logo.png",
+    "primary_color": "#2563eb",
+    "secondary_color": "#64748b",
+    "accent_color": "#f59e0b",
+    "font_family": "Inter",
+    "tagline": "Professional Business Services",
+    "description": "Premium business concierge services for professionals and enterprises",
+    "mission": "To provide exceptional business support services that drive productivity and success",
+    "values": ["Excellence", "Professionalism", "Reliability", "Efficiency", "Confidentiality"]
+  },
+  
+  "service_categories": [
+    {
+      "id": "executive",
+      "name": "Executive Services",
+      "icon": "👔",
+      "description": "High-level executive support and assistance",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "exec_assistant",
+          "name": "Executive Assistant",
+          "description": "Personal executive assistance and support",
+          "base_price": 5000,
+          "duration_range": [60, 480],
+          "skills_required": ["executive_support", "communication", "discretion"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.8
+        },
+        {
+          "id": "travel_coordination",
+          "name": "Travel Coordination",
+          "description": "Comprehensive travel planning and management",
+          "base_price": 3500,
+          "duration_range": [120, 600],
+          "skills_required": ["travel_planning", "logistics", "customer_service"],
+          "availability": ["daily"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.6
+        },
+        {
+          "id": "event_management",
+          "name": "Event Management",
+          "description": "Corporate event planning and execution",
+          "base_price": 8000,
+          "duration_range": [240, 1440],
+          "skills_required": ["event_planning", "project_management", "vendor_management"],
+          "availability": ["mon", "tue", "wed", "thu", "fri", "sat"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.9
+        }
+      ]
+    },
+    {
+      "id": "office",
+      "name": "Office Services",
+      "icon": "🏢",
+      "description": "Comprehensive office administration and support",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "office_admin",
+          "name": "Office Administration",
+          "description": "General office management and administrative support",
+          "base_price": 3000,
+          "duration_range": [120, 480],
+          "skills_required": ["office_management", "administrative", "organization"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.5
+        },
+        {
+          "id": "document_management",
+          "name": "Document Management",
+          "description": "Document processing, filing, and management",
+          "base_price": 2000,
+          "duration_range": [60, 240],
+          "skills_required": ["document_processing", "organization", "attention_to_detail"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 15,
+          "rating_required": 4.4
+        },
+        {
+          "id": "meeting_coordination",
+          "name": "Meeting Coordination",
+          "description": "Meeting scheduling, preparation, and coordination",
+          "base_price": 2500,
+          "duration_range": [90, 360],
+          "skills_required": ["scheduling", "coordination", "communication"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 12,
+          "rating_required": 4.6
+        }
+      ]
+    },
+    {
+      "id": "business_support",
+      "name": "Business Support",
+      "icon": "💼",
+      "description": "General business support and operational assistance",
+      "enabled": true,
+      "order": 3,
+      "subcategories": [
+        {
+          "id": "research",
+          "name": "Business Research",
+          "description": "Market research, competitive analysis, and data gathering",
+          "base_price": 4000,
+          "duration_range": [180, 720],
+          "skills_required": ["research", "analysis", "data_collection"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.7
+        },
+        {
+          "id": "reporting",
+          "name": "Business Reporting",
+          "description": "Report preparation, analysis, and presentation",
+          "base_price": 3500,
+          "duration_range": [120, 480],
+          "skills_required": ["report_writing", "data_analysis", "presentation"],
+          "availability": ["mon", "tue", "wed", "thu", "fri"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.6
+        },
+        {
+          "id": "client_relations",
+          "name": "Client Relations",
+          "description": "Client management, communication, and relationship building",
+          "base_price": 4500,
+          "duration_range": [120, 600],
+          "skills_required": ["client_management", "communication", "customer_service"],
+          "availability": ["mon", "tue", "wed", "thu", "fri", "sat"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.8
+        }
+      ]
+    }
+  ],
+  
+  "pricing_tiers": [
+    {
+      "id": "professional",
+      "name": "Professional",
+      "description": "Standard business service with quality guarantee",
+      "multiplier": 1.0,
+      "features": ["Business hours support", "Standard response time", "Quality guarantee"],
+      "support_level": "professional",
+      "response_time": 180
+    },
+    {
+      "id": "executive",
+      "name": "Executive",
+      "description": "Premium executive service with priority support",
+      "multiplier": 2.5,
+      "features": ["24/7 support", "Priority service", "Dedicated manager", "VIP treatment"],
+      "support_level": "executive",
+      "response_time": 60
+    },
+    {
+      "id": "enterprise",
+      "name": "Enterprise",
+      "description": "Comprehensive enterprise solution with dedicated team",
+      "multiplier": 4.0,
+      "features": ["Dedicated team", "Custom solutions", "24/7 premium support", "SLA guarantee"],
+      "support_level": "enterprise",
+      "response_time": 30
+    }
+  ],
+  
+  "urgency_levels": [
+    {
+      "id": "urgent",
+      "name": "Urgent",
+      "description": "Immediate attention required",
+      "multiplier": 2.0,
+      "max_response_time": 30,
+      "availability": ["immediate"]
+    },
+    {
+      "id": "priority",
+      "name": "Priority",
+      "description": "High priority service",
+      "multiplier": 1.5,
+      "max_response_time": 60,
+      "availability": ["business_hours"]
+    },
+    {
+      "id": "standard",
+      "name": "Standard",
+      "description": "Regular service timeframe",
+      "multiplier": 1.0,
+      "max_response_time": 180,
+      "availability": ["business_hours"]
+    }
+  ],
+  
+  "ui_components": {
+    "welcome_message": "👋 Welcome to Business Concierge! Your professional business support partner. How can we assist you today?",
+    "help_message": "💼 Business Concierge offers executive services, office support, and business assistance. Select a category above to get started.",
+    "error_messages": [
+      "❌ Sorry, we're unable to process your request at this moment.",
+      "⚠️ Please check your information and try again.",
+      "🚫 Service temporarily unavailable. Please try again later."
+    ],
+    "success_messages": [
+      "✅ Your request has been successfully submitted!",
+      "🎉 Thank you for choosing Business Concierge!",
+      "📝 Your service request is now being processed."
+    ],
+    "confirmation_messages": [
+      "📋 Please confirm your service request details below.",
+      "🔍 Review your selection before we proceed.",
+      "✅ Ready to confirm your booking?"
+    ],
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {"text": "👔 Executive Services", "callback_data": "executive", "style": "primary"},
+            {"text": "🏢 Office Services", "callback_data": "office", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "💼 Business Support", "callback_data": "business_support", "style": "secondary"},
+            {"text": "❓ Help", "callback_data": "help", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "📞 Contact Support", "callback_data": "contact", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ],
+      "service_menu": [
+        {
+          "buttons": [
+            {"text": "📝 Request Service", "callback_data": "request_service", "style": "primary"},
+            {"text": "ℹ️ Details", "callback_data": "service_details", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "⏰ Schedule", "callback_data": "schedule", "style": "secondary"},
+            {"text": "💰 Pricing", "callback_data": "pricing", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🔙 Back", "callback_data": "back_to_categories", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ]
+    },
+    "color_scheme": {
+      "primary": "#2563eb",
+      "secondary": "#64748b",
+      "accent": "#f59e0b",
+      "background": "#f8fafc",
+      "text": "#1e293b",
+      "success": "#10b981",
+      "warning": "#f59e0b",
+      "danger": "#ef4444"
+    },
+    "animations": []
+  },
+  
+  "chat_flow": {
+    "steps": [
+      {
+        "id": "welcome",
+        "name": "Welcome Message",
+        "description": "Initial greeting and service introduction",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": ["category_selection"],
+        "timeout": 0,
+        "retry_count": 0
+      },
+      {
+        "id": "category_selection",
+        "name": "Category Selection",
+        "description": "User selects service category",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["subcategory_selection"],
+        "timeout": 120,
+        "retry_count": 2
+      },
+      {
+        "id": "subcategory_selection",
+        "name": "Subcategory Selection",
+        "description": "User selects specific service",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["urgency_selection"],
+        "timeout": 120,
+        "retry_count": 2
+      },
+      {
+        "id": "urgency_selection",
+        "name": "Urgency Selection",
+        "description": "User selects urgency level",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["details_collection"],
+        "timeout": 60,
+        "retry_count": 1
+      },
+      {
+        "id": "details_collection",
+        "name": "Details Collection",
+        "description": "Collect specific service details",
+        "type": "input",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["confirmation"],
+        "timeout": 300,
+        "retry_count": 2
+      },
+      {
+        "id": "confirmation",
+        "name": "Confirmation",
+        "description": "Final confirmation of service request",
+        "type": "confirmation",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["completion"],
+        "timeout": 60,
+        "retry_count": 1
+      },
+      {
+        "id": "completion",
+        "name": "Completion",
+        "description": "Service request completed",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": [],
+        "timeout": 0,
+        "retry_count": 0
+      }
+    ],
+    "triggers": [
+      {
+        "condition": "user_type == 'vip'",
+        "action": "upgrade_to_executive",
+        "priority": 10
+      },
+      {
+        "condition": "request_time > business_hours",
+        "action": "emergency_routing",
+        "priority": 5
+      }
+    ],
+    "fallbacks": [
+      {
+        "error_type": "no_response",
+        "response": "🤖 We haven't heard from you. Would you like to continue with your request?",
+        "next_step": "category_selection"
+      },
+      {
+        "error_type": "invalid_input",
+        "response": "⚠️ I didn't understand that. Please try again or select from the options provided.",
+        "next_step": "retry_step"
+      }
+    ]
+  },
+  
+  "integrations": {
+    "payment": {
+      "provider": "stripe",
+      "enabled": true,
+      "currencies": ["USD", "EUR", "GBP"],
+      "methods": ["card", "bank_transfer", "apple_pay", "google_pay"],
+      "webhook_url": "https://business-concierge.example.com/webhook/payment",
+      "test_mode": false
+    },
+    "calendar": {
+      "provider": "google_calendar",
+      "enabled": true,
+      "sync_interval": 300,
+      "timezone": "UTC",
+      "working_hours": ["09:00", "18:00"]
+    },
+    "crm": {
+      "provider": "salesforce",
+      "enabled": true,
+      "sync_fields": ["name", "email", "phone", "company"],
+      "update_interval": 600,
+      "lead_scoring": true
+    },
+    "analytics": {
+      "provider": "google_analytics",
+      "enabled": true,
+      "events": ["service_request", "booking_complete", "payment_received"],
+      "custom_metrics": ["revenue_per_client", "service_completion_rate"],
+      "reporting_interval": 3600
+    },
+    "ai": {
+      "provider": "openai",
+      "enabled": true,
+      "model": "gpt-4",
+      "api_key": "sk-example-api-key",
+      "max_tokens": 2000,
+      "temperature": 0.3
+    }
+  },
+  
+  "business_rules": {
+    "max_concurrent_requests": 20,
+    "max_requests_per_user": 100,
+    "request_timeout": 300,
+    "auto_assignment": true,
+    "quality_checks": true,
+    "approval_required": false,
+    "cancellation_policy": "Free cancellation up to 24 hours before service. 50% refund for cancellations 2-24 hours before. No refund for last-minute cancellations.",
+    "refund_policy": "Full refund for service not rendered. Partial refund based on work completed for partially rendered services.",
+    "service_level_agreement": "99.9% uptime guarantee. 24/7 support for Executive and Enterprise tiers. Business hours support for Professional tier."
+  },
+  
+  "compliance": {
+    "data_retention": 365,
+    "gdpr_compliant": true,
+    "ccpa_compliant": true,
+    "encryption": true,
+    "audit_logging": true,
+    "data_processing": [
+      {
+        "purpose": "Service delivery",
+        "legal_basis": "Contract",
+        "retention_period": 365,
+        "third_party_sharing": false
+      },
+      {
+        "purpose": "Customer support",
+        "legal_basis": "Legitimate interest",
+        "retention_period": 180,
+        "third_party_sharing": false
+      }
+    ]
+  },
+  
+  "deployment": {
+    "environment": "production",
+    "platform": "railway",
+    "regions": ["us-east-1", "eu-west-1"],
+    "scaling": {
+      "min_instances": 2,
+      "max_instances": 10,
+      "auto_scaling": true,
+      "scaling_threshold": 0.7,
+      "cooldown_period": 300
+    },
+    "backup": {
+      "enabled": true,
+      "frequency": 24,
+      "retention": 30,
+      "encryption": true,
+      "geographic_distribution": true
+    },
+    "security": {
+      "ssl_enabled": true,
+      "rate_limiting": true,
+      "ddos_protection": true,
+      "api_key_required": true,
+      "ip_whitelist": []
+    }
+  },
+  
+  "monitoring": {
+    "enabled": true,
+    "metrics": ["requests", "response_time", "errors", "cpu", "memory", "revenue"],
+    "alerts": [
+      {
+        "name": "High Error Rate",
+        "condition": "error_rate > 0.05",
+        "threshold": 0.05,
+        "severity": "critical",
+        "notification_channels": ["email", "slack"]
+      },
+      {
+        "name": "High Response Time",
+        "condition": "response_time > 300",
+        "threshold": 300,
+        "severity": "warning",
+        "notification_channels": ["email"]
+      },
+      {
+        "name": "High CPU Usage",
+        "condition": "cpu > 80",
+        "threshold": 80,
+        "severity": "warning",
+        "notification_channels": ["email"]
+      }
+    ],
+    "logging": {
+      "level": "info",
+      "format": "json",
+      "retention": 30,
+      "rotation": 24,
+      "sensitive_data_masking": true
+    },
+    "uptime_monitoring": true
+  }
+}

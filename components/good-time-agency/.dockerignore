@@ -1,0 +1,33 @@
+target/
+# dist/ is committed and copied into the final image (ci/docker stage removed).
+# Trunk's copy-dir duplicates the whole assets/ tree into dist/assets/, but the
+# server serves /assets and /images from the root assets/ directory
+# (ServeDir::new("assets")), so the copy in dist/ is never read: ~129 MB of
+# image for nothing.
+dist/assets/
+# Runtime uploads live on the host volume (/data/uploads, served as /uploads).
+# The local directory is dev scratch — ~62 MB that must not ride along.
+assets/uploads/
+# `.railwayignore` additionally drops assets/image-*.* and assets/video-*.*
+# (~60 MB of timestamped uploads mirrored to S3). They are NOT excluded here:
+# the GitHub-integration deploy path has always shipped them, and a 404 on a
+# catalog photo costs more than the bytes. Drop them only after checking that
+# nothing stored in the database points at /assets/image-… or /assets/video-….
+.git/
+.gitignore
+*.md
+screenshots/
+logs/
+# Local-only bundles and artifacts: never needed to build or run the image.
+exports/
+e2e/
+tests/
+docs/
+monitoring/
+.mimosa/
+.claude/
+.claude-flow/
+.ruflo/
+.ruvector/
+.swarm/
+.github/

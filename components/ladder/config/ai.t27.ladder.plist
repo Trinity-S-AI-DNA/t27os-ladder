@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- T27OS Ladder proxy (specs/t27os/ladder_serve.t27): rung failover for every
+     loopback LLM client. Rungs and their order: nvidia -> zai -> openrouter ->
+     ollama (local last). Loopback only. KeepAlive.
+     Built from the t27-native runtime; the Node ladder was retired 2026-11-22
+     after /health and one chat request passed on 127.0.0.1:3131. -->
+<dict>
+  <key>Label</key>
+  <string>ai.t27.ladder</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/playra/.t27os/bin/ladder-native</string>
+  </array>
+  <key>KeepAlive</key>
+  <true/>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/playra/.t27os/ladder.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/playra/.t27os/ladder.log</string>
+</dict>
+</plist>

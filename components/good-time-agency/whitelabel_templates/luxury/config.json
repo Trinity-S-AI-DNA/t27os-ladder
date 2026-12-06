@@ -1,0 +1,174 @@
+{
+  "id": "luxury",
+  "name": "Luxury Concierge",
+  "type": "luxury",
+  "theme": "premium",
+  "version": "1.0.0",
+  "description": "Ultra-luxury concierge services for high-net-worth individuals",
+  "tagline": "Exquisite Luxury Services",
+  "primary_color": "#d4af37",
+  "secondary_color": "#2c3e50",
+  "accent_color": "#e74c3c",
+  "font_family": "Playfair Display, serif",
+  "ui_components": {
+    "welcome_message": "Welcome to your Luxury Concierge. Your desires become our commands.",
+    "help_message": "Indulge in our premium services. Select your desire or speak to your concierge.",
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {
+              "text": "💎 Lifestyle Management",
+              "callback_data": "lifestyle_management"
+            },
+            {
+              "text": "🏨 Exclusive Experiences",
+              "callback_data": "exclusive_experiences"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🛍️ Personal Shopping",
+              "callback_data": "personal_shopping"
+            },
+            {
+              "text": "✈️ Global Travel",
+              "callback_data": "global_travel"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🎨 Art & Culture",
+              "callback_data": "art_culture"
+            },
+            {
+              "text": "🍷 Fine Dining",
+              "callback_data": "fine_dining"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "service_categories": [
+    {
+      "id": "lifestyle_management",
+      "name": "Lifestyle Management",
+      "icon": "💎",
+      "description": "Comprehensive lifestyle management and personal assistance",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "personal_assistant",
+          "name": "Personal Assistant",
+          "description": "Dedicated personal assistant for all your needs",
+          "base_price": 500,
+          "duration_range": [4, 8],
+          "skills_required": ["personal_assistance", "discretion", "multitasking"],
+          "availability": ["daily"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.9
+        },
+        {
+          "id": "home_management",
+          "name": "Home Management",
+          "description": "Complete home management and staff coordination",
+          "base_price": 800,
+          "duration_range": [6, 12],
+          "skills_required": ["home_management", "staff_coordination", "attention_to_detail"],
+          "availability": ["daily"],
+          "max_requests_per_day": 2,
+          "rating_required": 4.8
+        },
+        {
+          "id": "security_coordination",
+          "name": "Security Coordination",
+          "description": "Personal security and privacy management",
+          "base_price": 600,
+          "duration_range": [4, 8],
+          "skills_required": ["security", "privacy", "risk_management"],
+          "availability": ["daily"],
+          "max_requests_per_day": 1,
+          "rating_required": 5.0
+        }
+      ]
+    },
+    {
+      "id": "exclusive_experiences",
+      "name": "Exclusive Experiences",
+      "icon": "🏨",
+      "description": "Access to exclusive events and experiences",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "event_planning",
+          "name": "Event Planning",
+          "description": "Exclusive event planning and management",
+          "base_price": 2000,
+          "duration_range": [8, 24],
+          "skills_required": ["event_planning", "luxury_coordination", "attention_to_detail"],
+          "availability": ["by_request"],
+          "max_requests_per_day": 1,
+          "rating_required": 4.9
+        },
+        {
+          "id": "vip_access",
+          "name": "VIP Access",
+          "description": "VIP access to exclusive venues and events",
+          "base_price": 300,
+          "duration_range": [2, 6],
+          "skills_required": ["networking", "vip_coordination", "discretion"],
+          "availability": ["by_request"],
+          "max_requests_per_day": 2,
+          "rating_required": 4.7
+        },
+        {
+          "id": "celebrity_coordination",
+          "name": "Celebrity Coordination",
+          "description": "Access to celebrity events and meetings",
+          "base_price": 1500,
+          "duration_range": [4, 12],
+          "skills_required": ["celebrity_coordination", "discretion", "networking"],
+          "availability": ["by_request"],
+          "max_requests_per_day": 1,
+          "rating_required": 5.0
+        }
+      ]
+    }
+  ],
+  "pricing_tiers": [
+    {
+      "id": "elite",
+      "name": "Elite",
+      "description": "Premium luxury concierge services",
+      "multiplier": 1.0,
+      "features": ["Lifestyle management", "Personal shopping", "Event coordination"],
+      "support_level": "Premium",
+      "response_time": 1
+    },
+    {
+      "id": "royal",
+      "name": "Royal",
+      "description": "Royal-level concierge with 24/7 dedicated service",
+      "multiplier": 2.5,
+      "features": ["All elite features", "24/7 dedicated concierge", "Global coordination", "Exclusive access"],
+      "support_level": "Royal",
+      "response_time": 0.5
+    },
+    {
+      "id": "imperial",
+      "name": "Imperial",
+      "description": "Imperial-level service with unlimited access",
+      "multiplier": 5.0,
+      "features": ["All royal features", "Unlimited access", "Private jets", "Yacht coordination"],
+      "support_level": "Imperial",
+      "response_time": 0.25
+    }
+  ]
+}

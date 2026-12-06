@@ -1,0 +1,23 @@
+Tech Concierge - Preview Placeholder
+====================================
+
+This file serves as a placeholder for the brand preview image.
+Replace this with actual brand assets including:
+
+- Logo variations (32x32, 64x64, 128x128, 256x256, 512x512)
+- Technology service icons
+- Digital marketing materials
+- Brand guidelines
+
+Template: Tech Concierge
+Theme: Technology-powered services
+Colors: Emerald (#059669), Gray (#6b7280), Blue (#3b82f6)
+Font: SF Mono
+
+Services Include:
+- Smart Home Services (🏠)
+- Digital Life Management (💻)
+- Technical Support (🔧)
+- Innovation Lab (🚀)
+
+Contact: Replace with actual brand contact information

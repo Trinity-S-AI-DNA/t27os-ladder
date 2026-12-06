@@ -1,0 +1,54 @@
+target/
+*.bak
+.env
+.DS_Store
+.cargo/
+# …but track the cargo-audit RustSec triage config (version-controlled
+# security decisions, auto-read by `cargo audit`).
+!.cargo/
+.cargo/*
+!.cargo/audit.toml
+.claude/
+
+# Trunk build output (built locally for Railway static serving; Docker path keeps
+dist/ but we commit it so Railway serves the pre-built WASM without a Docker stage)
+# NOTE: if you switch back to Dockerfile-only builds, re-ignore dist/
+# dist/
+# Trunk also mirrors root assets into dist/assets/; we serve /assets from the
+# root assets/ directory, so keeping the duplicate in dist/ bloats deploys.
+dist/assets/
+logs/
+*.log
+# E2E test artifacts
+e2e/uploads/
+e2e/test-results/
+e2e/playwright-report/
+e2e/node_modules/
+
+# Runtime user uploads — handled by S3 or local dev, not production deploys
+assets/uploads/
+
+# Asset export bundles / docs screenshots (scripts/export-assets.sh) — kept local, not in git
+exports/
+docs/screenshots/
+.claude-flow/
+.ruflo/
+.ruvector/
+.swarm/
+# Agent tooling run state — per-session scratch, never part of the project
+.mimosa/
+
+# Secrets stay out of git: real values live in the environment or in local files.
+*.env
+turbobot_config.local.json
+turbobot_config_en.local.json
+
+# Presale backup 2026-12-02 (owner order): source-only private repo.
+# Build output, historical snapshots and media are excluded; they go to the
+# external backup, not to GitHub. Railway dist-commit path needs a rebuild
+# (or LFS) if it returns -- see MIGRATION notes in the repo handover report.
+dist/
+dist.*
+assets/
+screenshots/
+events_backup_*.sql

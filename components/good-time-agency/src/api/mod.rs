@@ -1,0 +1,479 @@
+pub(crate) mod admin;
+// Integration tests in `tests/*.rs` reach in as external consumers
+// of the lib crate, so these two must stay `pub mod`. The bin crate
+// (src/main.rs has private `mod api;`) still sees them as
+// unreachable, hence the targeted allow.
+#[allow(unreachable_pub)]
+pub mod auth;
+
+// Generated from ~/t27/specs/woody/woody_pricing.t27 by `t27c gen-rust`.
+// Spec source of truth: run `t27c test` there; seals in .trinity/seals/.
+#[allow(dead_code, unreachable_pub, unused_parens, unused_mut, clippy::needless_return, clippy::manual_clamp)]
+#[rustfmt::skip]
+pub mod gen_pricing;
+#[allow(unreachable_pub)]
+pub mod cache;
+pub(crate) mod cart;
+pub(crate) mod catalog;
+pub(crate) mod client_errors;
+pub(crate) mod debug;
+pub(crate) mod events;
+pub(crate) mod game;
+pub(crate) mod garden;
+pub(crate) mod happy_hour;
+pub(crate) mod loyalty;
+#[cfg(feature = "utoipa")]
+pub(crate) mod openapi;
+pub(crate) mod orders;
+pub(crate) mod profile_quests;
+pub mod quests;
+pub(crate) mod rate_limit;
+pub(crate) mod referrals;
+pub(crate) mod reviews;
+pub(crate) mod share;
+pub(crate) mod stars;
+pub(crate) mod strains;
+pub(crate) mod tech_tree;
+// `pub` rather than `pub(crate)`: the `shrink_media` maintenance binary reuses
+// `upload::compress_image` so the one-off backfill applies exactly the same
+// policy as a live upload.
+// The lint only sees the lib crate; `shrink_media` is a separate crate that
+// links it, so this really is reachable from outside.
+#[allow(unreachable_pub)]
+pub mod upload;
+pub(crate) mod users;
+
+use crate::AppState;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::{extract::DefaultBodyLimit, response::Json, routing::get, Router};
+use sea_orm::{ConnectionTrait, Statement};
+use serde_json::{json, Value};
+
+/// Extract a required boolean field from a JSON body.
+pub(crate) fn extract_bool(body: &Value, key: &str) -> Result<bool, StatusCode> {
+    body.get(key)
+        .and_then(|v| v.as_bool())
+        .ok_or(StatusCode::BAD_REQUEST)
+}
+
+/// Extract a required discount field (f64, 0..=100, finite) from a JSON body.
+pub(crate) fn extract_discount(body: &Value) -> Result<f64, StatusCode> {
+    let discount = body
+        .get("discount")
+        .and_then(|v| v.as_f64())
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    if !discount.is_finite() || !(0.0..=100.0).contains(&discount) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok(discount)
+}
+
+/// Validates that a URL is either empty/None or starts with an allowed scheme.
+/// Allowed: http://, https://, /, data:image/, data:video/
+pub(crate) fn validate_url(url: &Option<String>) -> Result<(), StatusCode> {
+    if let Some(ref u) = url {
+        if u.is_empty() {
+            return Ok(());
+        }
+        if u.len() > 2048 {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+        // Block protocol-relative URLs (//evil.com/...)
+        if u.starts_with("//") {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+        let allowed = u.starts_with("http://")
+            || u.starts_with("https://")
+            || u.starts_with('/')
+            || u.starts_with("data:image/")
+            || u.starts_with("data:video/");
+        if !allowed {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+    }
+    Ok(())
+}
+
+#[allow(unreachable_pub)] // Top-level entry called from main.rs's Axum boot — pub(crate) is the same in practice but loses the "API entry" signal at the call site.
+pub fn router(state: crate::AppState) -> Router {
+    Router::<AppState>::new()
+        .route("/health", get(health_handler))
+        .nest("/api", api_routes())
+        .with_state(state)
+}
+
+fn api_routes() -> Router<AppState> {
+    let mut router = Router::<AppState>::new()
+        .route("/ping", get(ping_handler))
+        .merge(debug::routes())
+        .merge(orders::routes())
+        .merge(strains::routes())
+        .merge(loyalty::routes())
+        .merge(admin::routes())
+        .merge(catalog::routes())
+        .merge(events::routes())
+        .merge(profile_quests::routes())
+        .merge(quests::routes())
+        .merge(happy_hour::routes())
+        .merge(garden::routes())
+        .merge(game::routes())
+        .merge(client_errors::routes())
+        .merge(referrals::routes())
+        .merge(reviews::routes())
+        .merge(stars::routes())
+        .merge(tech_tree::routes())
+        .merge(users::routes())
+        .merge(cart::routes())
+        .merge(share::routes());
+
+    // Apply 2MB body limit to all non-upload routes.
+    // Upload routes are merged AFTER this layer so their own 110MB limit remains effective.
+    router = router.layer(DefaultBodyLimit::max(2 * 1024 * 1024));
+    router = router.merge(upload::routes());
+
+    router
+}
+
+/// `/api/ping` — dumb liveness probe. Returns 200 as long as the
+/// process is alive. Use this for "should the orchestrator restart
+/// me?" decisions — restart only on no-response / non-200.
+async fn ping_handler() -> Json<Value> {
+    Json(json!({"status": "ok", "service": "good-time-agency"}))
+}
+
+/// `/health` — readiness probe. Returns 200 only when the backend
+/// can actually serve traffic (DB reachable). Returns 503 on DB
+/// failure so the orchestrator stops routing requests to a container
+/// whose DB connection has gone away.
+///
+/// Cycle #117: prior to this, `/health` was a copy of `/ping` — Railway
+/// would mark the container healthy even when the DB was unreachable,
+/// silently routing customer traffic into 500s. The `SELECT 1` ping
+/// uses the same SeaORM connection pool the app uses, so a pool
+/// exhaustion or DB outage surfaces as a 503 here too.
+async fn health_handler(State(state): State<AppState>) -> Result<Json<Value>, StatusCode> {
+    match state
+        .db
+        .orm
+        .execute(Statement::from_string(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT 1".to_string(),
+        ))
+        .await
+    {
+        Ok(_) => Ok(Json(
+            json!({"status": "ok", "service": "good-time-agency", "db": "ok"}),
+        )),
+        Err(e) => {
+            tracing::warn!("/health: DB ping failed: {}", e);
+            Err(StatusCode::SERVICE_UNAVAILABLE)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{extract_bool, extract_discount, validate_url};
+    use axum::http::StatusCode;
+    use serde_json::json;
+
+    #[test]
+    fn validate_url_accepts_none() {
+        assert!(validate_url(&None).is_ok());
+    }
+
+    #[test]
+    fn validate_url_accepts_empty() {
+        assert!(validate_url(&Some("".to_string())).is_ok());
+    }
+
+    #[test]
+    fn validate_url_accepts_http() {
+        assert!(validate_url(&Some("http://example.com/img.jpg".to_string())).is_ok());
+    }
+
+    #[test]
+    fn validate_url_accepts_https() {
+        assert!(validate_url(&Some("https://example.com/img.jpg".to_string())).is_ok());
+    }
+
+    #[test]
+    fn validate_url_accepts_relative() {
+        assert!(validate_url(&Some("/uploads/abc.jpg".to_string())).is_ok());
+    }
+
+    #[test]
+    fn validate_url_accepts_data_image() {
+        assert!(validate_url(&Some("data:image/png;base64,iVBORw0KGgo=".to_string())).is_ok());
+    }
+
+    #[test]
+    fn validate_url_accepts_data_video() {
+        assert!(validate_url(&Some("data:video/mp4;base64,AAAA".to_string())).is_ok());
+    }
+
+    #[test]
+    fn validate_url_rejects_javascript() {
+        assert_eq!(
+            validate_url(&Some("javascript:alert(1)".to_string())).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn validate_url_rejects_data_text_html() {
+        assert_eq!(
+            validate_url(&Some(
+                "data:text/html,<script>alert(1)</script>".to_string()
+            ))
+            .unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn validate_url_rejects_ftp() {
+        assert_eq!(
+            validate_url(&Some("ftp://evil.com/file.jpg".to_string())).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn validate_url_rejects_protocol_relative() {
+        assert_eq!(
+            validate_url(&Some("//evil.com/img.jpg".to_string())).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn validate_url_rejects_too_long() {
+        let long = "https://x.com/".to_string() + &"a".repeat(3000);
+        assert_eq!(
+            validate_url(&Some(long)).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn test_extract_bool_true() {
+        assert!(extract_bool(&json!({"k": true}), "k").unwrap());
+    }
+
+    #[test]
+    fn test_extract_bool_false() {
+        assert!(!extract_bool(&json!({"k": false}), "k").unwrap());
+    }
+
+    #[test]
+    fn test_extract_bool_missing() {
+        assert_eq!(
+            extract_bool(&json!({}), "k").unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn test_extract_bool_not_bool() {
+        assert_eq!(
+            extract_bool(&json!({"k": "true"}), "k").unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn test_extract_discount_ok() {
+        assert_eq!(extract_discount(&json!({"discount": 15.0})).unwrap(), 15.0);
+    }
+
+    #[test]
+    fn test_extract_discount_missing() {
+        assert_eq!(
+            extract_discount(&json!({})).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn test_extract_discount_not_number() {
+        assert_eq!(
+            extract_discount(&json!({"discount": "ten"})).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn test_extract_discount_negative() {
+        assert_eq!(
+            extract_discount(&json!({"discount": -1.0})).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn test_extract_discount_too_high() {
+        assert_eq!(
+            extract_discount(&json!({"discount": 101.0})).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[test]
+    fn test_extract_discount_nan() {
+        assert_eq!(
+            extract_discount(&json!({"discount": f64::NAN})).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+}
+
+/// Cycle #143: defensive test catching the "added a routes file but
+/// forgot to wire it" bug class.
+///
+/// Cycle #143 audit discovered a 244-line file in `src/api/` that
+/// defined `pub fn routes()` for high-score persistence but was
+/// orphaned since cycle #91 — `pub mod` was missing from this file,
+/// so it never compiled. The orphan-table defense in
+/// `src/db/mod.rs::orphan_table_tests` missed the companion table
+/// because its name still appeared as a string literal in the
+/// uncompiled file, fooling the textual reference check. Cycle #144
+/// deleted the file and migrated the table name to ALLOWED_ORPHANS.
+///
+/// This test walks `src/api/*.rs`, finds every file with
+/// `pub fn routes(`, and asserts each is both `pub mod`'d and
+/// `.merge()`'d in this file (`src/api/mod.rs`). Modules pending a
+/// wire-or-delete decision go in `ALLOWED_UNWIRED_ROUTES` with
+/// rationale.
+#[cfg(test)]
+mod route_wiring_tests {
+    /// Modules with `pub fn routes()` deferred from production wiring.
+    /// Each entry must name who deferred it and why.
+    ///
+    /// Cycle #144 emptied this list — the prior entry was deleted
+    /// along with its file, and its companion table was migrated to
+    /// `src/db/mod.rs::ALLOWED_ORPHANS`. New entries should be rare
+    /// and short-lived; prefer wiring or deleting over allowlisting.
+    const ALLOWED_UNWIRED_ROUTES: &[&str] = &[];
+
+    fn module_name_from_path(path: &std::path::Path) -> Option<String> {
+        let stem = path.file_stem()?.to_str()?;
+        if stem == "mod" {
+            return None;
+        }
+        Some(stem.to_string())
+    }
+
+    /// Strip `//` line comments so a sample like `.merge(game::routes())`
+    /// inside the allowlist rationale doesn't fool the textual contains
+    /// check. (Block `/* … */` comments aren't used in this file; if
+    /// that changes, broaden this.)
+    fn strip_line_comments(src: &str) -> String {
+        let mut out = String::with_capacity(src.len());
+        for line in src.lines() {
+            let cut = match line.find("//") {
+                Some(i) => &line[..i],
+                None => line,
+            };
+            out.push_str(cut);
+            out.push('\n');
+        }
+        out
+    }
+
+    fn modules_with_pub_fn_routes() -> Vec<String> {
+        let manifest = env!("CARGO_MANIFEST_DIR");
+        let api_dir = std::path::Path::new(manifest).join("src/api");
+        let mut out = Vec::new();
+        for entry in std::fs::read_dir(&api_dir)
+            .expect("src/api readable")
+            .flatten()
+        {
+            let path = entry.path();
+            if path.extension().and_then(|s| s.to_str()) != Some("rs") {
+                continue;
+            }
+            let Some(module) = module_name_from_path(&path) else {
+                continue;
+            };
+            let Ok(src) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let has_routes = src
+                .lines()
+                .any(|l| l.trim_start().starts_with("pub fn routes("));
+            if has_routes {
+                out.push(module);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn every_routes_fn_is_declared_and_merged() {
+        let manifest = env!("CARGO_MANIFEST_DIR");
+        let mod_path = std::path::Path::new(manifest).join("src/api/mod.rs");
+        let raw = std::fs::read_to_string(&mod_path).expect("read src/api/mod.rs");
+        let mod_src = strip_line_comments(&raw);
+
+        let mut missing_pub_mod = Vec::new();
+        let mut missing_merge = Vec::new();
+
+        for module in modules_with_pub_fn_routes() {
+            if ALLOWED_UNWIRED_ROUTES.contains(&module.as_str()) {
+                continue;
+            }
+            // Match `pub mod <name>;` allowing `#[cfg(...)] pub mod <name>;`
+            // by only requiring the substring.
+            let pub_mod_needle = format!("pub mod {};", module);
+            let merge_needle = format!(".merge({}::routes())", module);
+            if !mod_src.contains(&pub_mod_needle) {
+                missing_pub_mod.push(module.clone());
+            }
+            if !mod_src.contains(&merge_needle) {
+                missing_merge.push(module);
+            }
+        }
+
+        assert!(
+            missing_pub_mod.is_empty(),
+            "src/api/*.rs files have `pub fn routes()` but no `pub mod` declaration in src/api/mod.rs: {:?}\n\
+             Either add `pub mod <name>;` to src/api/mod.rs or add to ALLOWED_UNWIRED_ROUTES with rationale.",
+            missing_pub_mod,
+        );
+
+        assert!(
+            missing_merge.is_empty(),
+            "src/api/*.rs files have `pub fn routes()` but are not `.merge()`'d into api_routes(): {:?}\n\
+             Either add `.merge(<name>::routes())` in api_routes() or add to ALLOWED_UNWIRED_ROUTES with rationale.",
+            missing_merge,
+        );
+    }
+
+    #[test]
+    fn allowlist_does_not_contain_wired_modules() {
+        // Stale allowlist entries shouldn't accumulate. If a module is
+        // wired into api_routes(), removing it from the allowlist
+        // should be part of the same change.
+        let manifest = env!("CARGO_MANIFEST_DIR");
+        let mod_path = std::path::Path::new(manifest).join("src/api/mod.rs");
+        let raw = std::fs::read_to_string(&mod_path).expect("read src/api/mod.rs");
+        let mod_src = strip_line_comments(&raw);
+
+        let stale: Vec<&&str> = ALLOWED_UNWIRED_ROUTES
+            .iter()
+            .filter(|name| {
+                let merge_needle = format!(".merge({}::routes())", name);
+                mod_src.contains(&merge_needle)
+            })
+            .collect();
+
+        assert!(
+            stale.is_empty(),
+            "ALLOWED_UNWIRED_ROUTES contains modules that are now merged in api_routes(): {:?}\n\
+             Remove these entries from the allowlist.",
+            stale,
+        );
+    }
+}

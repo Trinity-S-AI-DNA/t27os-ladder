@@ -1,0 +1,617 @@
+// unified_core.t27 - Объединенное ядро платформы
+// Синтез Woody Weed Bot + TURBOTBOT Universal Engine
+
+module unified_core {
+    // === ОСНОВНЫЕ СУЩНОСТИ ===
+    
+    // Пользователь платформы
+    entity User {
+        id: UUID,
+        telegram_id: Option<BigInt>, // Telegram ID для интеграции
+        name: String,
+        email: Option<String>,
+        phone: Option<String>,
+        language: String, // "ru", "en"
+        preferences: UserPreferences,
+        created_at: DateTime,
+        updated_at: DateTime,
+        last_login: DateTime,
+        is_active: Boolean,
+        services: Vec<ServiceType>, // Доступные сервисы
+        subscription_tier: SubscriptionTier,
+        reputation_score: Decimal, // 0.0 - 5.0
+        referral_code: String,
+        referred_by: Option<UUID>,
+    }
+    
+    entity UserPreferences {
+        theme: String, // "light", "dark", "auto"
+        notifications: Boolean,
+        language: String,
+        currency: String, // "RUB", "USD", "EUR"
+        default_service: ServiceType,
+        privacy_settings: PrivacySettings,
+    }
+    
+    entity PrivacySettings {
+        share_profile: Boolean,
+        show_orders: Boolean,
+        allow_referrals: Boolean,
+        marketing_emails: Boolean,
+    }
+    
+    // Заказы и услуги
+    entity Order {
+        id: UUID,
+        order_id: String, // TURBO-REQ-YYMMDD-SERVICE-SEQ4
+        user_id: UUID,
+        service_type: ServiceType,
+        status: OrderStatus,
+        priority: Priority,
+        items: Vec<OrderItem>,
+        total_amount: Decimal,
+        currency: String,
+        delivery_address: Option<Address>,
+        delivery_time: Option<DateTime>,
+        notes: Option<String>,
+        created_at: DateTime,
+        updated_at: DateTime,
+        completed_at: Option<DateTime>,
+        cancelled_at: Option<DateTime>,
+        assigned_to: Option<UUID>, // ID исполнителя
+        rating: Option<Decimal>, // 0.0 - 5.0
+        review: Option<String>,
+    }
+    
+    entity OrderItem {
+        id: UUID,
+        order_id: UUID,
+        service_item_id: UUID,
+        name: String,
+        description: String,
+        quantity: Int,
+        unit_price: Decimal,
+        total_price: Decimal,
+        options: Map<String, String>, // Кастомные опции
+        category: String,
+    }
+    
+    // Адреса доставки
+    entity Address {
+        id: UUID,
+        user_id: UUID,
+        type: AddressType,
+        street: String,
+        city: String,
+        state: String,
+        postal_code: String,
+        country: String,
+        latitude: Option<Decimal>,
+        longitude: Option<Decimal>,
+        is_primary: Boolean,
+        created_at: DateTime,
+    }
+    
+    // === СЕРВИСЫ И КАТЕГОРИИ ===
+    
+    // Типы сервисов
+    enum ServiceType {
+        WoodyWeed,          // 🌿 Оригинальный Woody Weed
+        BusinessConcierge,  // 🏢 Business Concierge
+        HomeServices,       // 🏠 Home Services
+        EventManagement,    // 🎯 Event Management
+        Wellness,          // 🧘 Wellness Services
+        Education,         // 📚 Education Services
+        Luxury,            // 💎 Luxury Services
+        TechServices,      // 🛠️ Tech Services
+        Custom,            // 🎨 Custom Service
+    }
+    
+    // Статусы заказов
+    enum OrderStatus {
+        Created,      // Создан
+        Pending,      // В ожидании
+        Processing,   // В обработке
+        Assigned,     // Назначен исполнителю
+        InProgress,   // В работе
+        Completed,    // Завершен
+        Cancelled,    // Отменен
+        Failed,       // Неудачный
+        Refunded,     // Возврат
+    }
+    
+    // Приоритеты
+    enum Priority {
+        Low,      // Низкий
+        Normal,   // Обычный
+        High,     // Высокий
+        Urgent,   // Срочный
+        Critical, // Критический
+    }
+    
+    // Тарифы подписки
+    enum SubscriptionTier {
+        Free,      // Бесплатный
+        Basic,     // Базовый
+        Premium,   // Премиум
+        Enterprise, // Корпоративный
+    }
+    
+    // Типы адресов
+    enum AddressType {
+        Home,    // Домашний
+        Work,    // Рабочий
+        Other,   // Другой
+    }
+    
+    // === УПРАВЛЕНИЕ БРЕНДАМИ ===
+    
+    entity Brand {
+        id: UUID,
+        name: String,
+        slug: String,
+        description: String,
+        logo_url: Option<String>,
+        theme: BrandTheme,
+        service_types: Vec<ServiceType>,
+        configuration: BrandConfiguration,
+        created_at: DateTime,
+        updated_at: DateTime,
+        is_active: Boolean,
+        owner_id: UUID,
+    }
+    
+    entity BrandTheme {
+        primary_color: String,
+        secondary_color: String,
+        accent_color: String,
+        font_family: String,
+        logo_url: Option<String>,
+        custom_css: Option<String>,
+    }
+    
+    entity BrandConfiguration {
+        welcome_message: String,
+        help_message: String,
+        service_categories: Vec<ServiceCategory>,
+        pricing_tiers: Vec<PricingTier>,
+        custom_features: Map<String, Any>,
+    }
+    
+    entity ServiceCategory {
+        id: String,
+        name: String,
+        icon: String,
+        description: String,
+        enabled: Boolean,
+        order: Int,
+        subcategories: Vec<Subcategory>,
+    }
+    
+    entity Subcategory {
+        id: String,
+        name: String,
+        description: String,
+        base_price: Decimal,
+        duration_range: [Int, Int], // Мин/макс время в минутах
+        skills_required: Vec<String>,
+        availability: Vec<String>, // Дни недели
+        max_requests_per_day: Int,
+        rating_required: Decimal,
+    }
+    
+    entity PricingTier {
+        id: String,
+        name: String,
+        description: String,
+        multiplier: Decimal,
+        features: Vec<String>,
+        support_level: String,
+        response_time: Decimal, // часы
+    }
+    
+    // === ИСПОЛНИТЕЛИ И УСЛУГИ ===
+    
+    entity ServiceProvider {
+        id: UUID,
+        user_id: UUID,
+        service_types: Vec<ServiceType>,
+        specialties: Vec<String>,
+        availability: AvailabilitySchedule,
+        rating: Decimal,
+        completed_orders: Int,
+        total_earnings: Decimal,
+        is_active: Boolean,
+        verification_status: VerificationStatus,
+        created_at: DateTime,
+    }
+    
+    entity AvailabilitySchedule {
+        weekly_schedule: Map<String, Vec<TimeSlot>>, // День -> слоты времени
+        working_hours: [Time, Time], // Начало/конец рабочего дня
+        timezone: String,
+        holidays: Vec<DateTime>,
+    }
+    
+    entity TimeSlot {
+        start: Time,
+        end: Time,
+        is_available: Boolean,
+        max_appointments: Int,
+    }
+    
+    enum VerificationStatus {
+        Pending,   // В ожидании
+        Verified,  // Верифицирован
+        Rejected,  // Отклонен
+        Suspended, // Приостановлен
+    }
+    
+    // === АНАЛИТИКА И МЕТРИКИ ===
+    
+    entity Analytics {
+        id: UUID,
+        brand_id: UUID,
+        date: DateTime,
+        metrics: AnalyticsMetrics,
+        service_breakdown: Map<ServiceType, ServiceMetrics>,
+        user_activity: UserActivityMetrics,
+        financial_metrics: FinancialMetrics,
+        created_at: DateTime,
+    }
+    
+    entity AnalyticsMetrics {
+        total_orders: Int,
+        total_revenue: Decimal,
+        active_users: Int,
+        new_users: Int,
+        average_order_value: Decimal,
+        customer_satisfaction_score: Decimal,
+        service_utilization: Decimal,
+    }
+    
+    entity ServiceMetrics {
+        orders_count: Int,
+        revenue: Decimal,
+        average_rating: Decimal,
+        completion_rate: Decimal,
+        average_processing_time: Decimal, // минуты
+    }
+    
+    entity UserActivityMetrics {
+        logins: Int,
+        orders_created: Int,
+        orders_completed: Int,
+        reviews_written: Int,
+        referrals_made: Int,
+    }
+    
+    entity FinancialMetrics {
+        total_revenue: Decimal,
+        total_expenses: Decimal,
+        net_profit: Decimal,
+        average_order_value: Decimal,
+        revenue_growth: Decimal, // процент
+    }
+    
+    // === РАБОЧИЕ ПРОЦЕССЫ ===
+    
+    workflow OrderProcessing {
+        states: [Created, Pending, Processing, Assigned, InProgress, Completed, Cancelled, Failed],
+        transitions: {
+            create: { from: Created, to: Pending, action: validate_order },
+            process: { from: Pending, to: Processing, action: assign_provider },
+            assign: { from: Processing, to: Assigned, action: notify_provider },
+            start: { from: Assigned, to: InProgress, action: begin_service },
+            complete: { from: InProgress, to: Completed, action: finish_order },
+            cancel: { from: [Pending, Processing, Assigned], to: Cancelled, action: cancel_order },
+            fail: { from: [Processing, InProgress], to: Failed, action: handle_failure },
+        },
+        handlers: {
+            validate_order: validate_order_details,
+            assign_provider: find_best_provider,
+            notify_provider: send_provider_notification,
+            begin_service: start_service_execution,
+            finish_order: complete_order_processing,
+            cancel_order: process_cancellation,
+            handle_failure: log_and_notify_failure,
+        },
+    }
+    
+    workflow ServiceProviderOnboarding {
+        states: [Application, Review, Verification, Training, Active, Suspended],
+        transitions: {
+            apply: { from: Application, to: Review, action: review_application },
+            verify: { from: Review, to: Verification, action: verify_credentials },
+            train: { from: Verification, to: Training, action: provide_training },
+            activate: { from: Training, to: Active, action: activate_account },
+            suspend: { from: Active, to: Suspended, action: suspend_account },
+        },
+    }
+    
+    workflow BrandCreation {
+        states: [Draft, Configuration, Testing, Active, Archived],
+        transitions: {
+            configure: { from: Draft, to: Configuration, action: setup_brand },
+            test: { from: Configuration, to: Testing, action: run_tests },
+            launch: { from: Testing, to: Active, action: deploy_brand },
+            archive: { from: [Active, Testing], to: Archived, action: archive_brand },
+        },
+    }
+    
+    // === ФУНКЦИИ И ОПЕРАЦИИ ===
+    
+    function create_order(
+        user_id: UUID,
+        service_type: ServiceType,
+        items: Vec<OrderItem>,
+        delivery_address: Option<Address>,
+        notes: Option<String>,
+        priority: Priority = Normal
+    ) -> Result<Order, OrderError> {
+        // Валидация заказа
+        let validated_items = validate_order_items(items);
+        let total_amount = calculate_total_amount(validated_items);
+        
+        // Проверка доступности сервиса
+        check_service_availability(service_type, validated_items);
+        
+        // Создание заказа
+        let order = Order {
+            id: generate_uuid(),
+            order_id: generate_order_id(service_type),
+            user_id,
+            service_type,
+            status: Created,
+            priority,
+            items: validated_items,
+            total_amount,
+            currency: get_user_currency(user_id),
+            delivery_address,
+            notes,
+            created_at: current_time(),
+            updated_at: current_time(),
+            // ... другие поля
+        };
+        
+        // Запуск рабочего процесса
+        OrderProcessing::create(order);
+        
+        // Уведомление пользователя
+        send_order_notification(user_id, order);
+        
+        Ok(order)
+    }
+    
+    function assign_provider_to_order(
+        order_id: UUID,
+        provider_id: UUID
+    ) -> Result<(), AssignmentError> {
+        let order = get_order(order_id)?;
+        let provider = get_provider(provider_id)?;
+        
+        // Проверка совместимости
+        check_service_compatibility(order.service_type, provider.service_types)?;
+        check_provider_availability(provider_id, order.scheduled_time)?;
+        check_provider_rating(provider.rating, order.service_type)?;
+        
+        // Назначение
+        order.assigned_to = Some(provider_id);
+        order.status = Assigned;
+        order.updated_at = current_time();
+        
+        // Уведомление исполнителя
+        send_provider_assignment_notification(provider_id, order);
+        
+        // Уведомление пользователя
+        send_user_assignment_notification(order.user_id, provider);
+        
+        Ok(())
+    }
+    
+    function process_order_completion(
+        order_id: UUID,
+        rating: Decimal,
+        review: Option<String>
+    ) -> Result<(), CompletionError> {
+        let order = get_order(order_id)?;
+        
+        // Проверка статуса
+        if order.status != InProgress {
+            return Err(CompletionError::InvalidOrderStatus);
+        }
+        
+        // Обновление заказа
+        order.status = Completed;
+        order.completed_at = Some(current_time());
+        order.rating = Some(rating);
+        order.review = review;
+        order.updated_at = current_time();
+        
+        // Обновление метрик
+        update_provider_rating(order.assigned_to, rating);
+        update_user_activity(order.user_id, "review_written");
+        update_analytics_metrics(order.service_type, order.total_amount);
+        
+        // Обновление баланса исполнителя
+        if let Some(provider_id) = order.assigned_to {
+            process_provider_payment(provider_id, order.total_amount);
+        }
+        
+        // Уведомления
+        send_completion_notification(order.user_id, order);
+        if let Some(provider_id) = order.assigned_to {
+            send_provider_completion_notification(provider_id, order);
+        }
+        
+        Ok(())
+    }
+    
+    function create_brand(
+        name: String,
+        description: String,
+        owner_id: UUID,
+        service_types: Vec<ServiceType>,
+        theme: BrandTheme
+    ) -> Result<Brand, BrandError> {
+        // Валидация
+        validate_brand_name(name)?;
+        validate_owner_permissions(owner_id)?;
+        
+        // Создание бренда
+        let brand = Brand {
+            id: generate_uuid(),
+            name,
+            slug: generate_slug(name),
+            description,
+            theme,
+            service_types,
+            configuration: create_default_brand_configuration(),
+            created_at: current_time(),
+            updated_at: current_time(),
+            is_active: true,
+            owner_id,
+        };
+        
+        // Запуск процесса создания бренда
+        BrandCreation::configure(brand);
+        
+        Ok(brand)
+    }
+    
+    // === УТИЛИТЫ И ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
+    
+    function generate_order_id(service_type: ServiceType) -> String {
+        let prefix = match service_type {
+            WoodyWeed => "WW",
+            BusinessConcierge => "BC",
+            HomeServices => "HS",
+            EventManagement => "EM",
+            Wellness => "WS",
+            Education => "ED",
+            Luxury => "LX",
+            TechServices => "TS",
+            Custom => "CS",
+        };
+        
+        let date = current_date();
+        let sequence = get_next_sequence(prefix);
+        
+        format!("TURBO-REQ-{}-{}-{:04}", date, prefix, sequence)
+    }
+    
+    function calculate_total_amount(items: Vec<OrderItem>) -> Decimal {
+        items.iter()
+            .map(|item| item.total_price)
+            .sum()
+    }
+    
+    function validate_order_items(items: Vec<OrderItem>) -> Result<Vec<OrderItem>, ValidationError> {
+        for item in items.iter() {
+            if item.quantity <= 0 {
+                return Err(ValidationError::InvalidQuantity);
+            }
+            if item.unit_price <= Decimal::from(0) {
+                return Err(ValidationError::InvalidPrice);
+            }
+        }
+        Ok(items)
+    }
+    
+    function find_best_provider(
+        service_type: ServiceType,
+        location: Option<Address>,
+        required_skills: Vec<String>
+    ) -> Result<UUID, ProviderNotFoundError> {
+        // Логика поиска лучшего исполнителя
+        // 1. Фильтрация по типу сервиса
+        // 2. Фильтрация по локации
+        // 3. Фильтрация по навыкам
+        // 4. Сортировка по рейтингу и доступности
+        // 5. Выбор лучшего кандидата
+        
+        let candidates = find_providers(service_type, location, required_skills)?;
+        if candidates.is_empty() {
+            return Err(ProviderNotFoundError::NoAvailableProviders);
+        }
+        
+        // Сортировка по рейтингу и количеству заказов
+        let best_candidate = candidates.iter()
+            .max_by_key(|p| (p.rating, p.completed_orders))
+            .unwrap();
+        
+        Ok(best_candidate.id)
+    }
+    
+    function update_analytics_metrics(
+        service_type: ServiceType,
+        amount: Decimal
+    ) {
+        let today = current_date();
+        let analytics = get_or_create_analytics(today);
+        
+        // Обновление общих метрик
+        analytics.metrics.total_orders += 1;
+        analytics.metrics.total_revenue += amount;
+        
+        // Обновление метрик по сервису
+        let service_metrics = analytics.service_breakdown
+            .entry(service_type)
+            .or_insert_with(|| ServiceMetrics {
+                orders_count: 0,
+                revenue: Decimal::from(0),
+                average_rating: Decimal::from(0),
+                completion_rate: Decimal::from(0),
+                average_processing_time: Decimal::from(0),
+            });
+        
+        service_metrics.orders_count += 1;
+        service_metrics.revenue += amount;
+        
+        // Сохранение аналитики
+        save_analytics(analytics);
+    }
+    
+    // === ТИПЫ ОШИБОК ===
+    
+    enum OrderError {
+        InvalidUser,
+        ServiceUnavailable,
+        InvalidItems,
+        InsufficientFunds,
+        DeliveryAddressRequired,
+    }
+    
+    enum AssignmentError {
+        ProviderNotFound,
+        ServiceIncompatible,
+        ProviderUnavailable,
+        ProviderRatingTooLow,
+    }
+    
+    enum CompletionError {
+        InvalidOrderStatus,
+        InvalidRating,
+        ProviderNotAssigned,
+    }
+    
+    enum BrandError {
+        InvalidName,
+        NameAlreadyExists,
+        OwnerPermissions,
+        InvalidConfiguration,
+    }
+    
+    enum ValidationError {
+        InvalidQuantity,
+        InvalidPrice,
+        InvalidAddress,
+        InvalidServiceType,
+    }
+    
+    enum ProviderNotFoundError {
+        NoAvailableProviders,
+        LocationNotSupported,
+        SkillsNotMatched,
+    }
+}

@@ -1,0 +1,122 @@
+{
+  "token": "PLACEHOLDER_TOKEN",
+  "group_chat_id": -1003577990907,
+  "leads_topic_id": 19,
+  "surface": "MAC",
+  "owner_id": 144022504,
+  "ai": {
+    "enabled": true,
+    "base_url": "https://api.z.ai/api/coding/paas/v4",
+    "keys": [
+      "SET_IN_ENV",
+      "SET_IN_ENV",
+      "SET_IN_ENV",
+      "SET_IN_ENV",
+      "SET_IN_ENV"
+    ],
+    "models": [
+      "glm-5.3-flash",
+      "glm-5.3-flashx",
+      "glm-4.7-flash",
+      "glm-5.2",
+      "glm-4.5-air",
+      "glm-4.5-flash"
+    ],
+    "note": "rotation: models best-first x keys round-robin (ai.state.json key_index); FREE tiers: glm-4.7-flash + glm-4.5-flash work even with 0-balance keys (1113 keys serve only them); paid models need key #1 (quota resets 2026-11-01 14:35); add keys to ai.keys to scale free capacity",
+    "fallback": {
+      "key": "SET_IN_ENV",
+      "note": "emergency tier (law: turbobot_ai_models FALLBACK_*); OR account balance $0 -> cohere/north-mini-code:free answers, paid z-ai rotate in on credits"
+    }
+  },
+  "services": {
+    "home": {
+      "name": "Домашние услуги",
+      "icon": "🏠",
+      "description": "Полный спектр услуг для вашего дома",
+      "subservices": [
+        {"id": "cleaning", "name": "Глубокая уборка", "base_price": 2500},
+        {"id": "laundry", "name": "Стирка и глажка", "base_price": 1500},
+        {"id": "cooking", "name": "Приготовление еды", "base_price": 2000},
+        {"id": "shopping", "name": "Продовольственные закупки", "base_price": 1000},
+        {"id": "delivery", "name": "Доставка товаров", "base_price": 800},
+        {"id": "maintenance", "name": "Техническое обслуживание", "base_price": 3000},
+        {"id": "transport", "name": "Транспортные услуги", "base_price": 2000}
+      ]
+    },
+    "business": {
+      "name": "Бизнес-услуги",
+      "icon": "🏢",
+      "description": "Решения для бизнеса и офиса",
+      "subservices": [
+        {"id": "office_clean", "name": "Уборка офисов", "base_price": 3500},
+        {"id": "event_support", "name": "Поддержка мероприятий", "base_price": 5000},
+        {"id": "supply_chain", "name": "Управление поставками", "base_price": 4000},
+        {"id": "facility_mgt", "name": "Управление объектами", "base_price": 6000},
+        {"id": "concierge", "name": "Консьерж-услуги", "base_price": 4500}
+      ]
+    },
+    "personal": {
+      "name": "Персональные услуги",
+      "icon": "👤",
+      "description": "Индивидуальный подход к вашим нуждам",
+      "subservices": [
+        {"id": "personal_assistant", "name": "Личный ассистент", "base_price": 3000},
+        {"id": "errands", "name": "Разовые поручения", "base_price": 1200},
+        {"id": "pet_care", "name": "Забота о питомцах", "base_price": 1800},
+        {"id": "travel", "name": "Организация путешествий", "base_price": 5500},
+        {"id": "wellness", "name": "Уход за собой", "base_price": 2500},
+        {"id": "social", "name": "Организация встреч", "base_price": 3500}
+      ]
+    },
+    "tech": {
+      "name": "Технические услуги",
+      "icon": "🔧",
+      "description": "Техническая поддержка и решения",
+      "subservices": [
+        {"id": "smart_home", "name": "Умный дом", "base_price": 4000},
+        {"id": "it_support", "name": "IT поддержка", "base_price": 3000},
+        {"id": "appliance_repair", "name": "Ремонт техники", "base_price": 2500},
+        {"id": "security", "name": "Системы безопасности", "base_price": 5000}
+      ]
+    },
+    "vip": {
+      "name": "VIP-услуги",
+      "icon": "👑",
+      "description": "Эксклюзивный сервис премиум-класса",
+      "subservices": [
+        {"id": "butler", "name": "Дворецкий", "base_price": 10000},
+        {"id": "lifestyle_mgr", "name": "Менеджер образа жизни", "base_price": 8000},
+        {"id": "emergency_resp", "name": "Экстренная помощь", "base_price": 6000}
+      ]
+    }
+  },
+  "urgency": {
+    "immediate": {"name": "Срочно", "multiplier": 2.0, "description": "В течение 2 часов"},
+    "today": {"name": "Сегодня", "multiplier": 1.5, "description": "В течение дня"},
+    "tomorrow": {"name": "Завтра", "multiplier": 1.2, "description": "Завтра"},
+    "this_week": {"name": "На этой неделе", "multiplier": 1.0, "description": "В течение недели"},
+    "flexible": {"name": "Гибко", "multiplier": 0.8, "description": "По договоренности"}
+  },
+  "pricing": {
+    "tiers": {
+      "basic": {"name": "Базовый", "description": "Стандартный пакет услуг"},
+      "standard": {"name": "Стандарт", "description": "Расширенный пакет с гарантией"},
+      "premium": {"name": "Премиум", "description": "VIP-обслуживание с персональным менеджером"},
+      "vip": {"name": "VIP", "description": "Эксклюзивный сервис 24/7"}
+    },
+    "currency": "RUB",
+    "payment_methods": ["cash", "card", "transfer"]
+  },
+  "contacts": "📞 Связаться: команда TURBOBOT ответит здесь же · 🌐 turbobot.services",
+  "role": "standby",
+  "tma_url": "https://turbobot.services/tma/",
+  "auto_assign": true,
+  "response_time": 300,
+  "max_concurrent_requests": 10,
+  "service_areas": ["Москва", "Санкт-Петербург", "Казань", "Сочи", "Екатеринбург"],
+  "operating_hours": {
+    "start": "08:00",
+    "end": "22:00",
+    "timezone": "Europe/Moscow"
+  }
+}

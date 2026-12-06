@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UNIFIED CONCIERGE STACK - Woody + TURBOTBOT</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 40px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .header h1 {
+            font-size: 3rem;
+            color: white;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.9);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .nav {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .nav button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        
+        .nav button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        
+        .nav button.active {
+            background: #4CAF50;
+        }
+        
+        .content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+        
+        .section {
+            display: none;
+        }
+        
+        .section.active {
+            display: block;
+        }
+        
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2rem;
+        }
+        
+        .stack-diagram {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border-left: 5px solid #007bff;
+        }
+        
+        .stack-layer {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .layer-number {
+            background: #007bff;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            margin-right: 20px;
+            flex-shrink: 0;
+        }
+        
+        .layer-content {
+            flex: 1;
+        }
+        
+        .layer-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .layer-description {
+            color: #666;
+            line-height: 1.5;
+        }
+        
+        .layer-tech {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .tech-tag {
+            background: #e9ecef;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: #495057;
+        }
+        
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .service-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+            border-left: 4px solid;
+        }
+        
+        .service-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .service-card.woody {
+            border-left-color: #28a745;
+        }
+        
+        .service-card.business {
+            border-left-color: #007bff;
+        }
+        
+        .service-card.home {
+            border-left-color: #17a2b8;
+        }
+        
+        .service-card.event {
+            border-left-color: #ffc107;
+        }
+        
+        .service-card.wellness {
+            border-left-color: #6f42c1;
+        }
+        
+        .service-card.education {
+            border-left-color: #fd7e14;
+        }
+        
+        .service-card.luxury {
+            border-left-color: #e83e8c;
+        }
+        
+        .service-card.tech {
+            border-left-color: #20c997;
+        }
+        
+        .service-card h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .service-card p {
+            color: #666;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+        
+        .service-card .features {
+            list-style: none;
+        }
+        
+        .service-card .features li {
+            color: #666;
+            margin-bottom: 5px;
+            padding-left: 20px;
+            position: relative;
+        }
+        
+        .service-card .features li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #28a745;
+            font-weight: bold;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        
+        .stat-card h3 {
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card p {
+            opacity: 0.9;
+        }
+        
+        .timeline {
+            position: relative;
+            padding: 20px 0;
+        }
+        
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 30px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #007bff;
+        }
+        
+        .timeline-item {
+            position: relative;
+            margin-bottom: 30px;
+            padding-left: 60px;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 22px;
+            top: 5px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #007bff;
+            border: 3px solid white;
+            box-shadow: 0 0 0 3px #007bff;
+        }
+        
+        .timeline-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .timeline-date {
+            color: #007bff;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .timeline-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .timeline-description {
+            color: #666;
+            line-height: 1.5;
+        }
+        
+        .code-block {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            overflow-x: auto;
+        }
+        
+        .code-block pre {
+            margin: 0;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        
+        .architecture-diagram {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .arch-layers {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .arch-layer {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-left: 4px solid;
+        }
+        
+        .arch-layer.presentation {
+            border-left-color: #e83e8c;
+        }
+        
+        .arch-layer.application {
+            border-left-color: #fd7e14;
+        }
+        
+        .arch-layer.business {
+            border-left-color: #ffc107;
+        }
+        
+        .arch-layer.services {
+            border-left-color: #28a745;
+        }
+        
+        .arch-layer.core {
+            border-left-color: #007bff;
+        }
+        
+        .arch-layer h4 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        
+        .arch-layer p {
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .arch-layer .components {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .arch-component {
+            background: #e9ecef;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            color: #495057;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 UNIFIED CONCIERGE STACK</h1>
+            <p>Woody Weed Bot + TURBOTBOT Universal Engine - Полноценная платформа премиум услуг</p>
+        </div>
+
+        <div class="nav">
+            <button onclick="showSection('overview')" class="active">📊 Обзор</button>
+            <button onclick="showSection('architecture')">🏗️ Архитектура</button>
+            <button onclick="showSection('services')">🎯 Сервисы</button>
+            <button onclick="showSection('timeline')">📅 План</button>
+            <button onclick="showSection('tech')">💻 Технологии</button>
+        </div>
+
+        <div id="overview-section" class="content section active">
+            <h2>📊 Объединенная платформа</h2>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>8</h3>
+                    <p>Сервисов</p>
+                </div>
+                <div class="stat-card">
+                    <h3>2</h3>
+                    <p>Ядра</p>
+                </div>
+                <div class="stat-card">
+                    <h3>1</h3>
+                    <p>Платформа</p>
+                </div>
+                <div class="stat-card">
+                    <h3>100%</h3>
+                    <p>Интеграция</p>
+                </div>
+            </div>
+
+            <div class="stack-diagram">
+                <h3>Вертикальная архитектура системы</h3>
+                
+                <div class="stack-layer">
+                    <div class="layer-number">4</div>
+                    <div class="layer-content">
+                        <div class="layer-title">📊 Слой управления и аналитики</div>
+                        <div class="layer-description">Unified Dashboard, Analytics, Monitoring, Admin Panel</div>
+                        <div class="layer-tech">
+                            <span class="tech-tag">Dioxus UI</span>
+                            <span class="tech-tag">Prometheus</span>
+                            <span class="tech-tag">Grafana</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stack-layer">
+                    <div class="layer-number">3</div>
+                    <div class="layer-content">
+                        <div class="layer-title">🎯 Слой конкурентных сервисов</div>
+                        <div class="layer-description">Woody Weed + 7 TURBOTBOT сервисов с white-label системой</div>
+                        <div class="layer-tech">
+                            <span class="tech-tag">.t27 Specs</span>
+                            <span class="tech-tag">Multi-brand</span>
+                            <span class="tech-tag">Rapid Deploy</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stack-layer">
+                    <div class="layer-number">2</div>
+                    <div class="layer-content">
+                        <div class="layer-title">🏢 Универсальный движок</div>
+                        <div class="layer-description">TURBOTBOT Engine с .t27 спецификациями и white-label системой</div>
+                        <div class="layer-tech">
+                            <span class="tech-tag">Rust</span>
+                            <span class="tech-tag">.t27 Specs</span>
+                            <span class="tech-tag">Brand Mgmt</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stack-layer">
+                    <div class="layer-number">1</div>
+                    <div class="layer-content">
+                        <div class="layer-title">🌿 Фундамент Woody Weed Bot</div>
+                        <div class="layer-description">Rust + Axum + Dioxus + SeaORM + Telegram Mini App</div>
+                        <div class="layer-tech">
+                            <span class="tech-tag">Rust</span>
+                            <span class="tech-tag">Axum</span>
+                            <span class="tech-tag">Dioxus</span>
+                            <span class="tech-tag">SeaORM</span>
+                            <span class="tech-tag">PostgreSQL</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="architecture-section" class="content section">
+            <h2>🏗️ Архитектура системы</h2>
+            
+            <div class="architecture-diagram">
+                <h3>Многослойная архитектура</h3>
+                
+                <div class="arch-layers">
+                    <div class="arch-layer presentation">
+                        <h4>📱 Presentation Layer</h4>
+                        <p>Пользовательские интерфейсы</p>
+                        <div class="components">
+                            <span class="arch-component">Telegram Mini App</span>
+                            <span class="arch-component">Web Dashboard</span>
+                            <span class="arch-component">Mobile App</span>
+                            <span class="arch-component">Admin Panel</span>
+                        </div>
+                    </div>
+                    
+                    <div class="arch-layer application">
+                        <h4>🎯 Application Layer</h4>
+                        <p>Бизнес логика и приложения</p>
+                        <div class="components">
+                            <span class="arch-component">Woody Weed App</span>
+                            <span class="arch-component">TURBOTBOT Engine</span>
+                            <span class="arch-component">Service Orchestration</span>
+                            <span class="arch-component">Workflow Management</span>
+                        </div>
+                    </div>
+                    
+                    <div class="arch-layer business">
+                        <h4>💼 Business Layer</h4>
+                        <p>Бизнес правила и процессы</p>
+                        <div class="components">
+                            <span class="arch-component">Order Processing</span>
+                            <span class="arch-component">Service Management</span>
+                            <span class="arch-component">User Management</span>
+                            <span class="arch-component">Analytics Engine</span>
+                        </div>
+                    </div>
+                    
+                    <div class="arch-layer services">
+                        <h4>🔧 Service Layer</h4>
+                        <p>Микросервисы и API</p>
+                        <div class="components">
+                            <span class="arch-component">User Service</span>
+                            <span class="arch-component">Order Service</span>
+                            <span class="arch-component">Payment Service</span>
+                            <span class="arch-component">Notification Service</span>
+                            <span class="arch-component">File Service</span>
+                        </div>
+                    </div>
+                    
+                    <div class="arch-layer core">
+                        <h4>🏗️ Core Layer</h4>
+                        <p>Фундаментальные технологии</p>
+                        <div class="components">
+                            <span class="arch-component">Rust Runtime</span>
+                            <span class="arch-component">PostgreSQL</span>
+                            <span class="arch-component">Redis Cache</span>
+                            <span class="arch-component">Object Storage</span>
+                            <span class="arch-component">Message Queue</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="services-section" class="content section">
+            <h2>🎯 Unified Services Stack</h2>
+            
+            <div class="services-grid">
+                <div class="service-card woody">
+                    <h3>🌿 Woody Weed (Оригинал)</h3>
+                    <p>Премиум сервис каннабис индустрии с полной функциональностью</p>
+                    <ul class="features">
+                        <li>Каталог стрейнов</li>
+                        <li>Аксессуары и товары</li>
+                        <li>Доставка и консультации</li>
+                        <li>Игровая механика</li>
+                        <li>Сообщество</li>
+                    </ul>
+                </div>
+                
+                <div class="service-card business">
+                    <h3>🏢 Business Concierge</h3>
+                    <p>Профессиональные бизнес услуги для корпоративных клиентов</p>
+                    <ul class="features">
+                        <li>Офисные услуги</li>
+                        <li>Администрирование</li>
+                        <li>Executive задачи</li>
+                        <li>Клиентские отношения</li>
+                        <li>Travel & Meetings</li>
+                    </ul>
+                </div>
+                
+                <div class="service-card home">
+                    <h3>🏠 Home Services</h3>
+                    <p>Услуги для дома и быта</p>
+                    <ul class="features">
+                        <li>Уборка и чистка</li>
+                        <li>Ремонтные работы</li>
+                        <li>Доставка продуктов</li>
+                        <li>Мебель и интерьер</li>
+                        <li>Домашняя техника</li>
+                    </ul>
+                </div>
+                
+                <div class="service-card event">
+                    <h3>🎯 Event Management</h3>
+                    <p>Организация мероприятий и событий</p>
+                    <ul class="features">
+                        <li>Корпоративные события</li>
+                        <li>Частные праздники</li>
+                        <li>Кейтеринг</li>
+                        <li>Транспорт</li>
+                        <li>Развлечения</li>
+                    </ul>
+                </div>
+                
+                <div class="service-card wellness">
+                    <h3>🧘 Wellness Services</h3>
+                    <p>Услуги для здоровья и благополучия</p>
+                    <ul class="features">
+                        <li>SPA и массаж</li>
+                        <li>Фитнес и спорт</li>
+                        <li>Питание и диеты</li>
+                        <li>Ментальное здоровье</li>
+                        <li>Йога и медитация</li>
+                    </ul>
+                </div>
+                
+                <div class="service-card education">
+                    <h3>📚 Education Services</h3>
+                    <p>Образовательные услуги и обучение</p>
+                    <ul class="features">
+                        <li>Онлайн курсы</li>
+                        <li>Тьюторство</li>
+                        <li>Тренинги</li>
+                        <li>Сертификация</li>
+                        <li>Корпоративное обучение</li>
+                    </ul>
+                </div>
+                
+                <div class="service-card luxury">
+                    <h3>💎 Luxury Services</h3>
+                    <p>Премиум и элитные услуги</p>
+                    <ul class="features">
+                        <li>Персональный шопинг</li>
+                        <li>VIP транспорт</li>
+                        <li>Премиум развлечения</li>
+                        <li>Элитный отдых</li>
+                        <li>Консьерж сервис</li>
+                    </ul>
+                </div>
+                
+                <div class="service-card tech">
+                    <h3>🛠️ Tech Services</h3>
+                    <p>IT услуги и технологическая поддержка</p>
+                    <ul class="features">
+                        <li>IT поддержка</li>
+                        <li>Установка оборудования</li>
+                        <li>Консультации</li>
+                        <li>Обучение технологиям</li>
+                        <li>Разработка решений</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div id="timeline-section" class="content section">
+            <h2>📅 План внедрения</h2>
+            
+            <div class="timeline">
+                <div class="timeline-item">
+                    <div class="timeline-date">Фаза 1: Core Integration (1-2 недели)</div>
+                    <div class="timeline-title">Объединение ядер</div>
+                    <div class="timeline-description">
+                        • Объединить Rust/Axum/Dioxus ядра<br>
+                        • Создать unified routing систему<br>
+                        • Перенести Woody Weed в unified структуру<br>
+                        • Добавить TURBOTBOT .t27 спецификации
+                    </div>
+                </div>
+                
+                <div class="timeline-item">
+                    <div class="timeline-date">Фаза 2: Service Migration (2-3 недели)</div>
+                    <div class="timeline-title">Миграция сервисов</div>
+                    <div class="timeline-description">
+                        • Создать .t27 спецификации для каждого сервиса<br>
+                        • Реализовать white-label систему<br>
+                        • Миграция данных из Woody в unified формат<br>
+                        • Тестирование каждого сервиса
+                    </div>
+                </div>
+                
+                <div class="timeline-item">
+                    <div class="timeline-date">Фаза 3: Unified Interface (1-2 недели)</div>
+                    <div class="timeline-title">Объединенный интерфейс</div>
+                    <div class="timeline-description">
+                        • Создать unified дашборд<br>
+                        • Реализовать сервис селектор<br>
+                        • Объединенная админ панель<br>
+                        • Мобильное приложение обновление
+                    </div>
+                </div>
+                
+                <div class="timeline-item">
+                    <div class="timeline-date">Фаза 4: Scaling & Optimization (1-2 недели)</div>
+                    <div class="timeline-title">Масштабирование и оптимизация</div>
+                    <div class="timeline-description">
+                        • Горизонтальное масштабирование<br>
+                        • Аналитика и метрики<br>
+                        • Мониторинг и health checks<br>
+                        • Документация и обучение
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tech-section" class="content section">
+            <h2>💻 Технологический стек</h2>
+            
+            <div class="code-block">
+                <pre>// unified_core.t27 - Объединенное ядро платформы
+module unified_core {
+    // Основные сущности
+    entity User {
+        id: UUID,
+        telegram_id: Option&lt;BigInt&gt;,
+        name: String,
+        services: Vec&lt;ServiceType&gt;,
+        preferences: UserPreferences,
+        subscription_tier: SubscriptionTier,
+        reputation_score: Decimal,
+    }
+    
+    entity Order {
+        id: UUID,
+        order_id: String, // TURBO-REQ-YYMMDD-SERVICE-SEQ4
+        user_id: UUID,
+        service_type: ServiceType,
+        status: OrderStatus,
+        items: Vec&lt;OrderItem&gt;,
+        total_amount: Decimal,
+        created_at: DateTime,
+    }
+    
+    // Рабочие процессы
+    workflow OrderProcessing {
+        states: [Created, Pending, Processing, Assigned, InProgress, Completed],
+        transitions: create, process, assign, start, complete,
+    }
+    
+    // Функции
+    function create_order(...) -> Result&lt;Order, OrderError&gt; {
+        // Валидация и создание заказа
+        let order = Order { ... };
+        OrderProcessing::create(order);
+        Ok(order)
+    }
+}</pre>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Rust</h3>
+                    <p>Основной язык</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Axum</h3>
+                    <p>Web Framework</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Dioxus</h3>
+                    <p>Frontend</p>
+                </div>
+                <div class="stat-card">
+                    <h3>SeaORM</h3>
+                    <p>Database</p>
+                </div>
+                <div class="stat-card">
+                    <h3>.t27</h3>
+                    <p>Specs</p>
+                </div>
+                <div class="stat-card">
+                    <h3>PostgreSQL</h3>
+                    <p>Storage</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showSection(section) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav button').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(section + '-section').classList.add('active');
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>

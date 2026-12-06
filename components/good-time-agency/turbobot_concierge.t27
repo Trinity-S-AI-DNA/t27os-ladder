@@ -1,0 +1,346 @@
+// SPDX-License-Identifier: Apache-2.0
+// turbobot_concierge.t27 -- the LAW of the TURBOBOT CONCIERGE service.
+// Unified concierge service combining Woody Weed, Givel, and all previous assets.
+// The state machine, the legal answers and the completeness rule live here and are
+// compiler-checked. Presentation (message texts) and transport (Telegram HTTP) are the
+// host's job (bot_host.mjs); this file copies none of them. Decentralization rule: the
+// same spec + its generated artifact run on any host -- Mac (launchd), Railway lab,
+// any node that can reach api.telegram.org. Actor model: one bot is one supervised
+// actor under specs/queen/actors.t27 rules (restart on crash, bounded mailbox = the
+// long-poll offset). ASCII only (L3).
+; phi^2 + 1/phi^2 = 3 | TRINITY
+
+module TurboBotConcierge;
+
+// === SERVICE CONSTANTS ===
+pub const GROUP_CHAT_ID : i64 = -1003577990907;
+pub const LEADS_TOPIC_ID : u32 = 19;   // group forum topic "TurboBot Requests"
+pub const BOT_USERNAME : str = "turbobot_concierge";
+
+// --- ID standard: TURBO-REQ-YYMMDD-SURFACE-SEQ4
+pub const ID_STANDARD : str = "TURBO-REQ-YYMMDD-SURFACE-SEQ4";
+pub const ID_TYPE_REQ : str = "REQ";
+pub const ID_SURF_VPS : str = "VPS";
+pub const ID_SURF_MAC : str = "MAC";
+pub const ID_SURF_SITE : str = "SITE";
+pub const ID_SURF_TGGRP : str = "GRP";
+pub const ID_SURF_WEB : str = "WEB";
+
+// === SERVICE TYPES ===
+pub const SERVICE_HOME : u32 = 0;
+pub const SERVICE_BUSINESS : u32 = 1;
+pub const SERVICE_PERSONAL : u32 = 2;
+pub const SERVICE_TECH : u32 = 3;
+pub const SERVICE_VIP : u32 = 4;
+
+pub const SUBSERVICES_HOME : [7]str = [
+    "cleaning",      // Глубокая уборка
+    "laundry",       // Стирка и глажка
+    "cooking",       // Приготовление еды
+    "shopping",      // Продовольственные закупки
+    "delivery",      // Доставка товаров
+    "maintenance",   // Техническое обслуживание
+    "transport"      // Транспортные услуги
+];
+
+pub const SUBSERVICES_BUSINESS : [5]str = [
+    "office_clean",   // Уборка офисов
+    "event_support", // Поддержка мероприятий
+    "supply_chain",  // Управление поставками
+    "facility_mgt",  // Управление объектами
+    "concierge"     // Консьерж-услуги
+];
+
+pub const SUBSERVICES_PERSONAL : [6]str = [
+    "personal_assistant",  // Личный ассистент
+    "errands",            // Разовые поручения
+    "pet_care",          // Забота о питомцах
+    "travel",            // Организация путешествий
+    "wellness",          // Уход за собой
+    "social"             // Организация встреч
+];
+
+pub const SUBSERVICES_TECH : [4]str = [
+    "smart_home",      // Умный дом
+    "it_support",      // IT поддержка
+    "appliance_repair", // Ремонт техники
+    "security"         // Системы безопасности
+];
+
+pub const SUBSERVICES_VIP : [3]str = [
+    "butler",         // Дворецкий
+    "lifestyle_mgr",  // Менеджер образа жизни
+    "emergency_resp"  // Экстренная помощь
+];
+
+// === URGENCY LEVELS ===
+pub const URGENCY_IMMEDIATE : u32 = 0;
+pub const URGENCY_TODAY : u32 = 1;
+pub const URGENCY_TOMORROW : u32 = 2;
+pub const URGENCY_THIS_WEEK : u32 = 3;
+pub const URGENCY_FLEXIBLE : u32 = 4;
+
+pub const URGENCY_LABELS : [5]str = [
+    "immediate",    // Срочно
+    "today",        // Сегодня
+    "tomorrow",     // Завтра
+    "this_week",    // На этой неделе
+    "flexible"      // Гибко
+];
+
+// === PRICING TIERS ===
+pub const TIER_BASIC : u32 = 0;
+pub const TIER_STANDARD : u32 = 1;
+pub const TIER_PREMIUM : u32 = 2;
+pub const TIER_VIP : u32 = 3;
+
+pub const TIER_LABELS : [4]str = [
+    "basic",        // Базовый
+    "standard",     // Стандарт
+    "premium",      // Премиум
+    "vip"           // VIP
+];
+
+// === STEPS ===
+pub const STEP_SERVICE_TYPE : u32 = 0;
+pub const STEP_SUBSERVICE : u32 = 1;
+pub const STEP_URGENCY : u32 = 2;
+pub const STEP_DETAILS : u32 = 3;
+pub const STEP_BUDGET : u32 = 4;
+pub const STEP_PREFERENCES : u32 = 5;
+pub const STEP_CONTACT : u32 = 6;
+pub const STEP_CONFIRMATION : u32 = 7;
+pub const STEP_DONE : u32 = 8;
+
+pub const STEP_COUNT : u32 = 7;
+
+// === SESSION KEYS ===
+pub fn step_key(step: u32) -> str {
+    if (step == STEP_SERVICE_TYPE) { return "service_type"; }
+    if (step == STEP_SUBSERVICE) { return "subservice"; }
+    if (step == STEP_URGENCY) { return "urgency"; }
+    if (step == STEP_DETAILS) { return "details"; }
+    if (step == STEP_BUDGET) { return "budget"; }
+    if (step == STEP_PREFERENCES) { return "preferences"; }
+    return "contact";
+}
+
+// === VALIDATION ===
+pub fn id_type_ok(t: str) -> bool {
+    return t == ID_TYPE_REQ;
+}
+
+pub fn id_surface_ok(s: str) -> bool {
+    return s == ID_SURF_VPS or s == ID_SURF_MAC or s == ID_SURF_SITE or s == ID_SURF_TGGRP or s == ID_SURF_WEB;
+}
+
+pub fn id_seq_ok(seq: u32) -> bool {
+    return seq >= 1 and seq <= 9999;
+}
+
+pub fn service_type_ok(s: u32) -> bool {
+    return s <= SERVICE_VIP;
+}
+
+pub fn urgency_ok(u: u32) -> bool {
+    return u <= URGENCY_FLEXIBLE;
+}
+
+pub fn tier_ok(t: u32) -> bool {
+    return t <= TIER_VIP;
+}
+
+pub fn valid_answer(step: u32, value: str) -> bool {
+    var i : u32 = 0;
+    while (i < option_count(step)) {
+        if (option_value(step, i) == value) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+pub fn next_step(step: u32) -> u32 {
+    if (step >= STEP_COUNT) { return STEP_DONE; }
+    return step + 1;
+}
+
+pub fn is_contact(step: u32) -> bool {
+    return step == STEP_CONTACT;
+}
+
+pub fn is_quiz_step(step: u32) -> bool {
+    return step < STEP_COUNT;
+}
+
+pub fn request_complete(service_type: str, subservice: str, urgency: str, details: str, budget: str, preferences: str, contact: str) -> bool {
+    return service_type != "" and subservice != "" and urgency != "" and details != "" and budget != "" and preferences != "" and contact != "";
+}
+
+// === OPTION COUNTS ===
+pub const OPTION_COUNTS : [7]u32 = [5, 7, 5, 0, 4, 0, 0];
+
+pub fn option_count(step: u32) -> u32 {
+    if (step == STEP_SERVICE_TYPE) { return OPTION_COUNTS[0]; }
+    if (step == STEP_SUBSERVICE) { return get_subservice_count(); }
+    if (step == STEP_URGENCY) { return OPTION_COUNTS[2]; }
+    if (step == STEP_BUDGET) { return OPTION_COUNTS[4]; }
+    return 0;
+}
+
+pub fn get_subservice_count() -> u32 {
+    // This would be computed at runtime based on selected service type
+    return 7; // Default max count
+}
+
+pub fn option_value(step: u32, i: u32) -> str {
+    if (step == STEP_SERVICE_TYPE) {
+        if (i == 0) { return "home"; }
+        if (i == 1) { return "business"; }
+        if (i == 2) { return "personal"; }
+        if (i == 3) { return "tech"; }
+        if (i == 4) { return "vip"; }
+    }
+    if (step == STEP_URGENCY) {
+        if (i == 0) { return "immediate"; }
+        if (i == 1) { return "today"; }
+        if (i == 2) { return "tomorrow"; }
+        if (i == 3) { return "this_week"; }
+        if (i == 4) { return "flexible"; }
+    }
+    if (step == STEP_BUDGET) {
+        if (i == 0) { return "basic"; }
+        if (i == 1) { return "standard"; }
+        if (i == 2) { return "premium"; }
+        if (i == 3) { return "vip"; }
+    }
+    return "";
+}
+
+pub fn get_subservices(service_type: u32) -> []str {
+    if (service_type == SERVICE_HOME) { return SUBSERVICES_HOME; }
+    if (service_type == SERVICE_BUSINESS) { return SUBSERVICES_BUSINESS; }
+    if (service_type == SERVICE_PERSONAL) { return SUBSERVICES_PERSONAL; }
+    if (service_type == SERVICE_TECH) { return SUBSERVICES_TECH; }
+    if (service_type == SERVICE_VIP) { return SUBSERVICES_VIP; }
+    return [];
+}
+
+// === BUSINESS LOGIC ===
+pub fn get_service_name(service_type: u32) -> str {
+    if (service_type == SERVICE_HOME) { return "Домашние услуги"; }
+    if (service_type == SERVICE_BUSINESS) { return "Бизнес-услуги"; }
+    if (service_type == SERVICE_PERSONAL) { return "Персональные услуги"; }
+    if (service_type == SERVICE_TECH) { return "Технические услуги"; }
+    if (service_type == SERVICE_VIP) { return "VIP-услуги"; }
+    return "";
+}
+
+pub fn get_pricing_multiplier(service_type: u32, urgency: u32, tier: u32) -> f64 {
+    var base : f64 = 1.0;
+    
+    // Service type multiplier
+    if (service_type == SERVICE_VIP) { base = base * 2.5; }
+    else if (service_type == SERVICE_BUSINESS) { base = base * 1.8; }
+    else if (service_type == SERVICE_TECH) { base = base * 1.5; }
+    else if (service_type == SERVICE_PERSONAL) { base = base * 1.2; }
+    
+    // Urgency multiplier
+    if (urgency == URGENCY_IMMEDIATE) { base = base * 2.0; }
+    else if (urgency == URGENCY_TODAY) { base = base * 1.5; }
+    else if (urgency == URGENCY_TOMORROW) { base = base * 1.2; }
+    
+    // Tier multiplier
+    if (tier == TIER_VIP) { base = base * 3.0; }
+    else if (tier == TIER_PREMIUM) { base = base * 2.0; }
+    else if (tier == TIER_STANDARD) { base = base * 1.5; }
+    
+    return base;
+}
+
+// === TESTS ===
+test every_step_has_options {
+    assert option_count(STEP_SERVICE_TYPE) == 5;
+    assert option_count(STEP_URGENCY) == 5;
+    assert option_count(STEP_BUDGET) == 4;
+    assert option_count(STEP_COUNT) == 0;
+}
+
+test service_types_are_valid {
+    assert service_type_ok(SERVICE_HOME) == true;
+    assert service_type_ok(SERVICE_BUSINESS) == true;
+    assert service_type_ok(SERVICE_PERSONAL) == true;
+    assert service_type_ok(SERVICE_TECH) == true;
+    assert service_type_ok(SERVICE_VIP) == true;
+    assert service_type_ok(5) == false;  // Invalid service type
+}
+
+test urgency_levels_are_valid {
+    assert urgency_ok(URGENCY_IMMEDIATE) == true;
+    assert urgency_ok(URGENCY_FLEXIBLE) == true;
+    assert urgency_ok(5) == false;  // Invalid urgency
+}
+
+test pricing_tiers_are_valid {
+    assert tier_ok(TIER_BASIC) == true;
+    assert tier_ok(TIER_VIP) == true;
+    assert tier_ok(4) == false;  // Invalid tier
+}
+
+test service_names_are_correct {
+    assert get_service_name(SERVICE_HOME) == "Домашние услуги";
+    assert get_service_name(SERVICE_BUSINESS) == "Бизнес-услуги";
+    assert get_service_name(SERVICE_VIP) == "VIP-услуги";
+}
+
+test pricing_multiplier_calculation {
+    // Home service, flexible urgency, basic tier
+    var mult1 = get_pricing_multiplier(SERVICE_HOME, URGENCY_FLEXIBLE, TIER_BASIC);
+    assert mult1 == 1.0;
+    
+    // VIP service, immediate urgency, VIP tier
+    var mult2 = get_pricing_multiplier(SERVICE_VIP, URGENCY_IMMEDIATE, TIER_VIP);
+    assert mult2 == 15.0;  // 2.5 * 2.0 * 3.0 = 15.0
+}
+
+test subservices_return_correct_arrays {
+    var home_services = get_subservices(SERVICE_HOME);
+    assert home_services[0] == "cleaning";
+    assert home_services[1] == "laundry";
+    
+    var business_services = get_subservices(SERVICE_BUSINESS);
+    assert business_services[0] == "office_clean";
+    assert business_services[1] == "event_support";
+}
+
+test next_step_walks_the_quiz {
+    assert next_step(STEP_SERVICE_TYPE) == STEP_SUBSERVICE;
+    assert next_step(STEP_SUBSERVICE) == STEP_URGENCY;
+    assert next_step(STEP_URGENCY) == STEP_DETAILS;
+    assert next_step(STEP_DETAILS) == STEP_BUDGET;
+    assert next_step(STEP_BUDGET) == STEP_PREFERENCES;
+    assert next_step(STEP_PREFERENCES) == STEP_CONTACT;
+    assert next_step(STEP_CONTACT) == STEP_CONFIRMATION;
+    assert next_step(STEP_CONFIRMATION) == STEP_DONE;
+    assert next_step(STEP_DONE) == STEP_DONE;
+}
+
+test request_completeness_check {
+    assert request_complete("home", "cleaning", "immediate", "Глубокая уборка", "standard", "Без химии", "+7 999 123 4567") == true;
+    assert request_complete("", "cleaning", "immediate", "Глубокая уборка", "standard", "Без химии", "+7 999 123 4567") == false;
+    assert request_complete("home", "", "immediate", "Глубокая уборка", "standard", "Без химии", "+7 999 123 4567") == false;
+}
+
+test id_standards_are_valid {
+    assert id_type_ok("REQ") == true;
+    assert id_type_ok("req") == false;
+    assert id_surface_ok("VPS") == true;
+    assert id_surface_ok("WEB") == true;
+    assert id_seq_ok(1) == true;
+    assert id_seq_ok(9999) == true;
+    assert id_seq_ok(0) == false;
+    assert id_seq_ok(10000) == false;
+}
+
+test the_id_standard_format {
+    assert ID_STANDARD == "TURBO-REQ-YYMMDD-SURFACE-SEQ4";
+}

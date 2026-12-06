@@ -1,0 +1,23 @@
+Education Concierge - Preview Placeholder
+========================================
+
+This file serves as a placeholder for the brand preview image.
+Replace this with actual brand assets including:
+
+- Logo variations (32x32, 64x64, 128x128, 256x256, 512x512)
+- Educational service icons
+- Learning-focused marketing materials
+- Brand guidelines
+
+Template: Education Concierge
+Theme: Educational support services
+Colors: Purple (#7c3aed), Gray (#6b7280), Pink (#ec4899)
+Font: Poppins
+
+Services Include:
+- Academic Tutoring (📚)
+- Language Learning (🌍)
+- Career Development (💼)
+- Specialized Education (🎓)
+
+Contact: Replace with actual brand contact information

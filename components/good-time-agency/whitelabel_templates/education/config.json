@@ -1,0 +1,174 @@
+{
+  "id": "education",
+  "name": "Education Concierge",
+  "type": "education",
+  "theme": "academic",
+  "version": "1.0.0",
+  "description": "Educational support and learning services for all ages",
+  "tagline": "Educational Excellence Services",
+  "primary_color": "#6366f1",
+  "secondary_color": "#4f46e5",
+  "accent_color": "#f59e0b",
+  "font_family": "Merriweather, serif",
+  "ui_components": {
+    "welcome_message": "Welcome to your Education Concierge. Where learning meets excellence.",
+    "help_message": "Select an educational service or describe your learning goals. We'll guide you.",
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {
+              "text": "📚 Academic Support",
+              "callback_data": "academic_support"
+            },
+            {
+              "text": "🎓 Test Preparation",
+              "callback_data": "test_preparation"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "💻 Online Learning",
+              "callback_data": "online_learning"
+            },
+            {
+              "text": "👨‍🏫 Tutoring Services",
+              "callback_data": "tutoring_services"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🎨 Skill Development",
+              "callback_data": "skill_development"
+            },
+            {
+              "text": "🏆 Certification Programs",
+              "callback_data": "certification_programs"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "service_categories": [
+    {
+      "id": "academic_support",
+      "name": "Academic Support",
+      "icon": "📚",
+      "description": "Comprehensive academic support and tutoring services",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "subject_tutoring",
+          "name": "Subject Tutoring",
+          "description": "One-on-one tutoring in specific subjects",
+          "base_price": 80,
+          "duration_range": [1, 2],
+          "skills_required": ["tutoring", "subject_mastery", "communication"],
+          "availability": ["daily"],
+          "max_requests_per_day": 12,
+          "rating_required": 4.5
+        },
+        {
+          "id": "homework_help",
+          "name": "Homework Help",
+          "description": "Homework assistance and assignment guidance",
+          "base_price": 50,
+          "duration_range": [1, 2],
+          "skills_required": ["homework_help", "problem_solving", "patience"],
+          "availability": ["daily"],
+          "max_requests_per_day": 15,
+          "rating_required": 4.3
+        },
+        {
+          "id": "study_skills",
+          "name": "Study Skills",
+          "description": "Study skills development and time management",
+          "base_price": 100,
+          "duration_range": [2, 3],
+          "skills_required": ["study_skills", "time_management", "motivation"],
+          "availability": ["daily"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.6
+        }
+      ]
+    },
+    {
+      "id": "test_preparation",
+      "name": "Test Preparation",
+      "icon": "🎓",
+      "description": "Comprehensive test preparation and exam coaching",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "sat_preparation",
+          "name": "SAT Preparation",
+          "description": "SAT test preparation and coaching",
+          "base_price": 200,
+          "duration_range": [4, 8],
+          "skills_required": ["sat_coaching", "test_prep", "math", "english"],
+          "availability": ["daily"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.7
+        },
+        {
+          "id": "gre_preparation",
+          "name": "GRE Preparation",
+          "description": "GRE test preparation and coaching",
+          "base_price": 250,
+          "duration_range": [6, 12],
+          "skills_required": ["gre_coaching", "test_prep", "quantitative", "verbal"],
+          "availability": ["daily"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.8
+        },
+        {
+          "id": "language_tests",
+          "name": "Language Tests",
+          "description": "Language proficiency test preparation",
+          "base_price": 150,
+          "duration_range": [3, 6],
+          "skills_required": ["language_coaching", "test_prep", "linguistics"],
+          "availability": ["daily"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.6
+        }
+      ]
+    }
+  ],
+  "pricing_tiers": [
+    {
+      "id": "student",
+      "name": "Student",
+      "description": "Educational services for students",
+      "multiplier": 1.0,
+      "features": ["Basic tutoring", "Study skills", "Homework help"],
+      "support_level": "Standard",
+      "response_time": 2
+    },
+    {
+      "id": "scholar",
+      "name": "Scholar",
+      "description": "Advanced educational support for serious learners",
+      "multiplier": 1.8,
+      "features": ["All student features", "Test preparation", "Advanced tutoring", "Priority scheduling"],
+      "support_level": "Priority",
+      "response_time": 1
+    },
+    {
+      "id": "master",
+      "name": "Master",
+      "description": "Master-level educational services with comprehensive support",
+      "multiplier": 3.0,
+      "features": ["All scholar features", "Certification programs", "24/7 support", "Custom curriculum"],
+      "support_level": "Dedicated",
+      "response_time": 0.5
+    }
+  ]
+}

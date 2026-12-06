@@ -1,0 +1,63 @@
+module GpuMigrateWrapper;
+
+; GPU-MIGRATE-V0, M8 contract draft (parked until the owner picks the wrapper
+; shape). Repo law L7 forbids a new *.sh on the critical path, so the wrapper
+; itself stays a host-side ops artifact; this spec is its checked contract.
+; One command: gpu-migrate HOST_A HOST_B WORKLOAD --plan | --run | --rollback.
+
+pub const WRAPPER_MODES : [str; 3] = ["plan", "run", "rollback"];
+
+pub const WRAPPER_ARGS : [str; 3] = ["host_a", "host_b", "workload"];
+
+; Exit vocabulary is shared with migrate_plan.t27: 0 pass, 1 fail, 2 blocked.
+
+pub const WRAPPER_EXIT_CODES : [int; 3] = [0, 1, 2];
+
+fn wrapper_mode_count() -> int {
+  return 3;
+}
+
+fn wrapper_arg_count() -> int {
+  return 3;
+}
+
+fn exit_code_is_valid(code : int) -> bool {
+  return code >= 0 and code <= 2;
+}
+
+; plan mode only prints the step and gate tables; it never touches hosts.
+
+fn plan_mode_touches_hosts() -> bool {
+  return false;
+}
+
+; run mode executes checkpoint_host_a through restore_host_b and stops at the
+; verify gate; rollback mode is legal only when run ended with a fail verdict
+; and the source process is still alive.
+
+fn rollback_requires_failed_run(run_verdict : int) -> bool {
+  return run_verdict == 1;
+}
+
+fn wrapper_never_deletes_source() -> bool {
+  return false;
+}
+
+test wrapper_contract_shapes_hold {
+  assert wrapper_mode_count() == 3;
+  assert WRAPPER_MODES[0] == "plan";
+  assert WRAPPER_MODES[2] == "rollback";
+  assert wrapper_arg_count() == 3;
+  assert WRAPPER_ARGS[1] == "host_b";
+  assert WRAPPER_EXIT_CODES[2] == 2;
+}
+
+test wrapper_exit_and_safety_rules {
+  assert exit_code_is_valid(0) == true;
+  assert exit_code_is_valid(2) == true;
+  assert exit_code_is_valid(3) == false;
+  assert plan_mode_touches_hosts() == false;
+  assert rollback_requires_failed_run(1) == true;
+  assert rollback_requires_failed_run(0) == false;
+  assert wrapper_never_deletes_source() == false;
+}

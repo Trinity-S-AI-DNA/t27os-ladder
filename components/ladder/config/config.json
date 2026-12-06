@@ -1,0 +1,62 @@
+{
+  "$schema": "https://t27 ladder MCP schema",
+  "strategy": "failover-rotation",
+  "providers": [
+    {
+      "name": "primary-free-claude-code",
+      "type": "openrouter-compatible",
+      "endpoint": "http://127.0.0.1:8082",
+      "auth": "Bearer freecc",
+      "priority": 1,
+      "health_check": "/v1/models",
+      "models": [
+        "anthropic/zai/glm-5.3",
+        "anthropic/zai/glm-5.3-flash", 
+        "claude-3-5-haiku-20241022",
+        "claude-haiku-4-20250514"
+      ],
+      "max_failures": 3,
+      "cooldown_seconds": 30
+    },
+    {
+      "name": "backup-opencode-cli",
+      "type": "openai-compatible", 
+      "endpoint": "http://127.0.0.1:49374",
+      "auth": "Bearer test",
+      "priority": 2,
+      "health_check": "/api/v1/health",
+      "models": [
+        "claude-3-5-haiku-20241022",
+        "claude-haiku-4-20250514"
+      ],
+      "max_failures": 2,
+      "cooldown_seconds": 60
+    },
+    {
+      "name": "emergency-fallback",
+      "type": "openrouter",
+      "endpoint": "https://openrouter.ai/api/v1",
+      "auth": "Bearer $OPENROUTER_API_KEY",
+      "priority": 3,
+      "health_check": "/models",
+      "models": [
+        "openai/gpt-4o-mini",
+        "anthropic/claude-haiku-3.5"
+      ],
+      "max_failures": 1,
+      "cooldown_seconds": 120
+    }
+  ],
+  "rotation": {
+    "enabled": true,
+    "interval_seconds": 300,
+    "strategy": "round-robin-on-success",
+    "max_rotation_attempts": 5
+  },
+  "monitoring": {
+    "health_check_interval": 30,
+    "log_level": "info",
+    "alert_threshold": 2,
+    "recovery_threshold": 3
+  }
+}

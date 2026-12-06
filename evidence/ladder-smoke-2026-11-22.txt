@@ -1,0 +1,28 @@
+ladder-native swap 2026-11-22: built from master b5bb1a5246 (PR 14214) via VPS lad-b5bb1a5, t27b --macho rc=0
+sha256 prefix 149ad55146443c4d; retired meta/llama-3.3-70b-instruct strings=0; rollback ladder-native.prev-2026-11-22
+health: nvidia keys=4 probe=ok wired; zai keys=5 probe=ok wired
+AUTO 200 3.9s minimaxai/minimax-m3.1-flash LADDER_OK
+NVIDIA 200 1.4s minimaxai/minimax-m3.1-flash LADDER_OK
+Z.AI direct 200 3.3s glm-4.5-flash ZAI_OK
+
+ladder-native swap 2 2026-11-22: master d1ab6a7844 (PR 14215, REQ_CAP 524288) via VPS lad-d1ab6a7 rc=0; sha256 prefix a5b9bde3b32874c2; rollback ladder-native.prev-b5bb1a5
+120 KB AUTO 200 10.0s minimax BIG_OK; 600 KB 413 (above cap, as designed); small AUTO 200 1.5s LADDER_OK
+Z.AI direct 200 20.5s glm-4.5-flash ZAI_OK; health nvidia keys=4 ok, zai keys=5 ok
+
+2026-11-22 swap 3: master 1c44061f12 (PR 14217, REPLY_CAP 512 KiB), sha256 905266dbb73bcd93, rollback ladder-native.prev-d1ab6a7
+  health 200; AUTO long stream 200 50429B 16.5s minimax; small 200 1.3s; zai#1 direct 429 (rate), zai#2 direct 200 23.1s ZAI_OK
+  2026-11-22 owner retest: AUTO in a new DSH chat works after swap 3
+
+2026-11-23 swap 4: master ccbde9e630 (PR #14230, REPLY_CAP 8 MiB)
+- VPS macho build rc=0; Mac link with -stack_size 0x1000000 (otool stacksize 16777216)
+- ladder-native sha256 9db33a7781c52bef...; rollback ladder-native.prev-1c44061
+- 3131 LISTEN; /health 200 (nvidia ok 4 keys, zai ok 5 keys, openrouter/ollama refused)
+- small chat via 3131: 200, nvidia minimax, upstream 3.3 s (103 s total, queued behind DSH traffic)
+- not proven: a reply over 1 MiB (CALL_TIMEOUT_MS 90 s caps replies near 600-700 KB)
+
+2026-11-23 swap 5: master 01a2598cbf (PR #14232, idle 90 s + max-time 600 s)
+- VPS build from branch head 7b943706bb; specs/t27os identical to master (git diff empty)
+- link -stack_size 0x1000000 (stacksize 16777216); binary has speed-time lines
+- ladder-native sha256 d6e90ddbe6e2b5ed...; rollback ladder-native.prev-ccbde9e
+- 3131 LISTEN; live DSH call: rung=zai status=200 271870 ms (past the old 90 s cut)
+- /health 200 after 87 s: one client at a time, health queued behind long DSH calls

@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: Apache-2.0
+// woody_concierge_bot.t27 -- the LAW of the WOODY CONCIERGE bot.
+// The state machine, the legal answers and the completeness rule live here and are
+// compiler-checked. Presentation (message texts) and transport (Telegram HTTP) are the
+// host's job (bot_host.mjs); this file copies none of them. Decentralization rule: the
+// same spec + its generated artifact run on any host -- Mac (launchd), Railway lab,
+// any node that can reach api.telegram.org. Actor model: one bot is one supervised
+// actor under specs/queen/actors.t27 rules (restart on crash, bounded mailbox = the
+// long-poll offset). ASCII only (L3).
+; phi^2 + 1/phi^2 = 3 | TRINITY
+
+module WoodyConciergeBot;
+
+pub const STEP_SERVICE : u32 = 0;
+pub const STEP_URGENCY : u32 = 1;
+pub const STEP_DETAILS : u32 = 2;
+pub const STEP_CONTACT : u32 = 3;
+pub const STEP_DONE : u32 = 4;
+
+pub const GROUP_CHAT_ID : i64 = -1003577990907;
+pub const LEADS_TOPIC_ID : u32 = 19;   // group forum topic "Concierge Requests"
+pub const BOT_USERNAME : str = "woody_concierge_bot";
+
+// --- ID standard (Woody's rule): every request carries an identification number
+// Format: WO-REQ-YYMMDD-SURFACE-SEQ4. The law fixes the alphabet and ranges.
+pub const ID_STANDARD : str = "WO-REQ-YYMMDD-SURFACE-SEQ4";
+pub const ID_TYPE_REQ : str = "REQ";
+pub const ID_SURF_VPS : str = "VPS";
+pub const ID_SURF_MAC : str = "MAC";
+pub const ID_SURF_SITE : str = "SITE";
+pub const ID_SURF_TGGRP : str = "GRP";
+
+/// Is `t` a legal ID type code?
+pub fn id_type_ok(t: str) -> bool {
+    return t == ID_TYPE_REQ;
+}
+
+/// Is `s` a legal origin surface code?
+pub fn id_surface_ok(s: str) -> bool {
+    return s == ID_SURF_VPS or s == ID_SURF_MAC or s == ID_SURF_SITE or s == ID_SURF_TGGRP;
+}
+
+/// Is `seq` a legal sequence number? 1..9999, zero-padded to 4 by the host.
+pub fn id_seq_ok(seq: u32) -> bool {
+    return seq >= 1 and seq <= 9999;
+}
+
+/// The session key of a step; the host stores answers under these names.
+pub fn step_key(step: u32) -> str {
+    if (step == STEP_SERVICE) { return "service"; }
+    if (step == STEP_URGENCY) { return "urgency"; }
+    if (step == STEP_DETAILS) { return "details"; }
+    return "contact";
+}
+
+/// The value code of option `i` of `step`; empty when the option does not exist.
+pub fn option_value(step: u32, i: u32) -> str {
+    if (step == STEP_SERVICE) {
+        if (i == 0) { return "cleaning"; }
+        if (i == 1) { return "shopping"; }
+        if (i == 2) { return "delivery"; }
+        if (i == 3) { return "maintenance"; }
+        if (i == 4) { return "transport"; }
+        if (i == 5) { return "event"; }
+    }
+    if (step == STEP_URGENCY) {
+        if (i == 0) { return "immediate"; }
+        if (i == 1) { return "today"; }
+        if (i == 2) { return "tomorrow"; }
+        if (i == 3) { return "this_week"; }
+        if (i == 4) { return "flexible"; }
+    }
+    return "";
+}
+
+/// Is `value` a legal answer on `step`? The host must refuse everything else.
+pub fn valid_answer(step: u32, value: str) -> bool {
+    var i : u32 = 0;
+    while (i < option_count(step)) {
+        if (option_value(step, i) == value) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+/// The step that follows `step`. STEP_COUNT is the contact step; STEP_DONE ends the quiz.
+pub fn next_step(step: u32) -> u32 {
+    if (step >= STEP_COUNT) { return STEP_DONE; }
+    return step + 1;
+}
+
+/// The contact step takes free text, not buttons.
+pub fn is_contact(step: u32) -> bool {
+    return step == STEP_CONTACT;
+}
+
+/// Is `step` inside the quiz at all?
+pub fn is_quiz_step(step: u32) -> bool {
+    return step < STEP_COUNT;
+}
+
+/// A request is complete only when every field is present. The host passes "" for missing ones.
+pub fn request_complete(service: str, urgency: str, details: str, contact: str) -> bool {
+    return service != "" and urgency != "" and details != "" and contact != "";
+}
+
+pub const OPTION_COUNTS : [2]u32 = [6, 5];
+
+pub fn option_count(step: u32) -> u32 {
+    if (step == STEP_SERVICE) { return OPTION_COUNTS[0]; }
+    if (step == STEP_URGENCY) { return OPTION_COUNTS[1]; }
+    return 0;
+}
+
+pub const STEP_COUNT : u32 = 3;
+
+test every_step_has_options {
+    assert option_count(STEP_SERVICE) == 6;
+    assert option_count(STEP_URGENCY) == 5;
+    assert option_count(STEP_COUNT) == 0;      // the contact step has no buttons
+}
+
+test option_values_are_nonempty_within_bounds {
+    var s : u32 = 0;
+    while (s < STEP_COUNT) {
+        var i : u32 = 0;
+        while (i < option_count(s)) {
+            assert option_value(s, i) != "";
+            i = i + 1;
+        }
+        assert option_value(s, option_count(s)) == "";   // out of bounds is empty
+        s = s + 1;
+    }
+}
+
+test values_are_unique_per_step {
+    assert option_value(STEP_SERVICE, 0) != option_value(STEP_SERVICE, 1);
+    assert option_value(STEP_SERVICE, 3) != option_value(STEP_SERVICE, 4);
+    assert option_value(STEP_URGENCY, 0) != option_value(STEP_URGENCY, 4);
+}
+
+test valid_answer_accepts_only_listed_values {
+    assert valid_answer(STEP_SERVICE, "cleaning") == true;
+    assert valid_answer(STEP_SERVICE, "transport") == true;
+    assert valid_answer(STEP_SERVICE, "anything") == false;
+    assert valid_answer(STEP_SERVICE, "") == false;
+    assert valid_answer(STEP_URGENCY, "immediate") == true;
+    assert valid_answer(STEP_URGENCY, "flexible") == true;
+    assert valid_answer(STEP_URGENCY, "buy") == false;         // a value of another step is illegal
+}
+
+test next_step_walks_the_quiz_then_stops {
+    assert next_step(STEP_SERVICE) == STEP_URGENCY;
+    assert next_step(STEP_URGENCY) == STEP_DETAILS;
+    assert next_step(STEP_DETAILS) == STEP_CONTACT;
+    assert next_step(STEP_CONTACT) == STEP_DONE;
+    assert next_step(STEP_DONE) == STEP_DONE;                 // DONE is absorbing
+}
+
+test the_contact_step_is_after_the_last_choice {
+    assert is_contact(STEP_CONTACT) == true;
+    assert is_contact(STEP_DETAILS) == false;
+    assert is_quiz_step(STEP_DETAILS) == true;
+    assert is_quiz_step(STEP_CONTACT) == false;
+}
+
+test step_keys_are_distinct {
+    assert step_key(STEP_SERVICE) == "service";
+    assert step_key(STEP_URGENCY) == "urgency";
+    assert step_key(STEP_DETAILS) == "details";
+    assert step_key(STEP_CONTACT) == "contact";
+}
+
+test a_request_needs_every_field {
+    assert request_complete("cleaning", "immediate", "Глубокая уборка квартиры", "+7 999 123 4567") == true;
+    assert request_complete("", "immediate", "Глубокая уборка квартиры", "x") == false;
+    assert request_complete("cleaning", "", "Глубокая уборка квартиры", "x") == false;
+    assert request_complete("cleaning", "immediate", "", "x") == false;
+    assert request_complete("cleaning", "immediate", "Глубокая уборка квартиры", "") == false;
+}
+
+test the_constants_carry_the_group_binding {
+    assert GROUP_CHAT_ID == -1003577990907;
+    assert LEADS_TOPIC_ID == 19;
+    assert BOT_USERNAME == "woody_concierge_bot";
+}
+
+test id_types_cover_the_business_objects {
+    assert id_type_ok(ID_TYPE_REQ) == true;
+    assert id_type_ok("req") == false;       // uppercase only
+    assert id_type_ok("") == false;
+}
+
+test id_surfaces_answer_from_where {
+    assert id_surface_ok(ID_SURF_VPS) == true;
+    assert id_surface_ok(ID_SURF_MAC) == true;
+    assert id_surface_ok(ID_SURF_SITE) == true;
+    assert id_surface_ok(ID_SURF_TGGRP) == true;
+    assert id_surface_ok("telegram") == false;
+    assert id_surface_ok("") == false;
+}
+
+test id_seq_is_one_based_and_bounded {
+    assert id_seq_ok(1) == true;
+    assert id_seq_ok(9999) == true;
+    assert id_seq_ok(0) == false;             // no zero sequence
+    assert id_seq_ok(10000) == false;         // four digits only
+}
+
+test the_id_standard_names_the_format {
+    assert ID_STANDARD == "WO-REQ-YYMMDD-SURFACE-SEQ4";
+}

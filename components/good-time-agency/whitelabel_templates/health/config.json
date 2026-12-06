@@ -1,0 +1,174 @@
+{
+  "id": "health",
+  "name": "Health Concierge",
+  "type": "health",
+  "theme": "wellness",
+  "version": "1.0.0",
+  "description": "Health and wellness concierge services for holistic well-being",
+  "tagline": "Health & Wellness Services",
+  "primary_color": "#10b981",
+  "secondary_color": "#059669",
+  "accent_color": "#f59e0b",
+  "font_family": "Lato, sans-serif",
+  "ui_components": {
+    "welcome_message": "Welcome to your Health Concierge. Your journey to wellness begins here.",
+    "help_message": "Select a wellness service or describe your health needs. We're here to help.",
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {
+              "text": "🧘 Wellness Programs",
+              "callback_data": "wellness_programs"
+            },
+            {
+              "text": "🏃 Fitness Training",
+              "callback_data": "fitness_training"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🥗 Nutrition Services",
+              "callback_data": "nutrition_services"
+            },
+            {
+              "text": "💊 Medical Coordination",
+              "callback_data": "medical_coordination"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🧘‍♀️ Mental Health",
+              "callback_data": "mental_health"
+            },
+            {
+              "text": "🌿 Alternative Therapies",
+              "callback_data": "alternative_therapies"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "service_categories": [
+    {
+      "id": "wellness_programs",
+      "name": "Wellness Programs",
+      "icon": "🧘",
+      "description": "Comprehensive wellness and lifestyle programs",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "stress_management",
+          "name": "Stress Management",
+          "description": "Personalized stress reduction and mindfulness programs",
+          "base_price": 200,
+          "duration_range": [4, 8],
+          "skills_required": ["stress_management", "mindfulness", "coaching"],
+          "availability": ["daily"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.7
+        },
+        {
+          "id": "wellness_coaching",
+          "name": "Wellness Coaching",
+          "description": "Personal wellness coaching and lifestyle guidance",
+          "base_price": 150,
+          "duration_range": [2, 4],
+          "skills_required": ["coaching", "wellness", "motivation"],
+          "availability": ["daily"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.5
+        },
+        {
+          "id": "corporate_wellness",
+          "name": "Corporate Wellness",
+          "description": "Corporate wellness programs and team building",
+          "base_price": 500,
+          "duration_range": [6, 12],
+          "skills_required": ["corporate_wellness", "team_building", "program_management"],
+          "availability": ["by_request"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.8
+        }
+      ]
+    },
+    {
+      "id": "fitness_training",
+      "name": "Fitness Training",
+      "icon": "🏃",
+      "description": "Personalized fitness and training programs",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "personal_training",
+          "name": "Personal Training",
+          "description": "One-on-one personal training sessions",
+          "base_price": 100,
+          "duration_range": [1, 2],
+          "skills_required": ["personal_training", "fitness", "motivation"],
+          "availability": ["daily"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.6
+        },
+        {
+          "id": "group_fitness",
+          "name": "Group Fitness",
+          "description": "Group fitness classes and training sessions",
+          "base_price": 50,
+          "duration_range": [1, 2],
+          "skills_required": ["group_training", "fitness", "motivation"],
+          "availability": ["daily"],
+          "max_requests_per_day": 15,
+          "rating_required": 4.4
+        },
+        {
+          "id": "sports_coaching",
+          "name": "Sports Coaching",
+          "description": "Professional sports coaching and performance training",
+          "base_price": 200,
+          "duration_range": [2, 4],
+          "skills_required": ["sports_coaching", "performance", "technique"],
+          "availability": ["by_request"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.8
+        }
+      ]
+    }
+  ],
+  "pricing_tiers": [
+    {
+      "id": "basic",
+      "name": "Basic",
+      "description": "Standard wellness and fitness services",
+      "multiplier": 1.0,
+      "features": ["Basic wellness programs", "Fitness training", "Nutrition consultation"],
+      "support_level": "Standard",
+      "response_time": 2
+    },
+    {
+      "id": "premium",
+      "name": "Premium",
+      "description": "Enhanced wellness with personalized programs",
+      "multiplier": 1.6,
+      "features": ["All basic features", "Personalized programs", "Priority booking", "Advanced coaching"],
+      "support_level": "Priority",
+      "response_time": 1
+    },
+    {
+      "id": "elite",
+      "name": "Elite",
+      "description": "Elite wellness with comprehensive health management",
+      "multiplier": 2.5,
+      "features": ["All premium features", "Medical coordination", "24/7 support", "Custom programs"],
+      "support_level": "Dedicated",
+      "response_time": 0.5
+    }
+  ]
+}

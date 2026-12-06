@@ -1,0 +1,23 @@
+Luxury Concierge - Preview Placeholder
+=======================================
+
+This file serves as a placeholder for the brand preview image.
+Replace this with actual brand assets including:
+
+- Logo variations (32x32, 64x64, 128x128, 256x256, 512x512)
+- Luxury service icons
+- High-quality marketing materials
+- Brand guidelines
+
+Template: Luxury Concierge
+Theme: Ultra-luxury services
+Colors: Deep Brown (#7c2d12), Gold (#fbbf24), Crimson (#dc2626)
+Font: Playfair Display
+
+Services Include:
+- Lifestyle Management (💎)
+- Luxury Travel (✈️)
+- Personal Security (🛡️)
+- Premium Wellness (🧘)
+
+Contact: Replace with actual brand contact information

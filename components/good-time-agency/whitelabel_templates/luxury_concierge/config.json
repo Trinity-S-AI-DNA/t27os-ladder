@@ -1,0 +1,547 @@
+{
+  "id": "luxury_concierge_template",
+  "name": "Luxury Concierge",
+  "type": 1,
+  "theme": "luxury",
+  "version": "1.0.0",
+  "created_at": 1663084800,
+  "updated_at": 1663084800,
+  
+  "brand_identity": {
+    "logo_url": "https://example.com/luxury-logo.png",
+    "primary_color": "#7c2d12",
+    "secondary_color": "#fbbf24",
+    "accent_color": "#dc2626",
+    "font_family": "Playfair Display",
+    "tagline": "Exquisite Luxury Services",
+    "description": "Ultra-luxury concierge services for discerning clientele",
+    "mission": "To deliver unparalleled luxury experiences and exceptional service",
+    "values": ["Exclusivity", "Discretion", "Perfection", "Excellence", "Privacy"]
+  },
+  
+  "service_categories": [
+    {
+      "id": "lifestyle",
+      "name": "Lifestyle Management",
+      "icon": "💎",
+      "description": "Complete lifestyle management and personal services",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "butler_service",
+          "name": "Butler Service",
+          "description": "24/7 butler service for all your needs",
+          "base_price": 15000,
+          "duration_range": [480, 1440],
+          "skills_required": ["butler", "etiquette", "discretion", "house_management"],
+          "availability": ["daily"],
+          "max_requests_per_day": 3,
+          "rating_required": 5.0
+        },
+        {
+          "id": "personal_shopping",
+          "name": "Personal Shopping",
+          "description": "Exclusive shopping experiences and acquisitions",
+          "base_price": 8000,
+          "duration_range": [240, 720],
+          "skills_required": ["personal_shopping", "fashion", "discretion"],
+          "availability": ["mon", "tue", "wed", "thu", "fri", "sat"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.9
+        },
+        {
+          "id": "event_planning",
+          "name": "Exclusive Event Planning",
+          "description": "Bespoke event planning and execution",
+          "base_price": 25000,
+          "duration_range": [480, 2880],
+          "skills_required": ["event_planning", "vendor_management", "luxury_coordination"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 2,
+          "rating_required": 5.0
+        }
+      ]
+    },
+    {
+      "id": "travel",
+      "name": "Luxury Travel",
+      "icon": "✈️",
+      "description": "Premium travel arrangements and experiences",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "private_jet",
+          "name": "Private Jet Coordination",
+          "description": "Complete private jet travel management",
+          "base_price": 20000,
+          "duration_range": [120, 480],
+          "skills_required": ["aviation", "logistics", "discretion"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 2,
+          "rating_required": 5.0
+        },
+        {
+          "id": "yacht_charter",
+          "name": "Yacht Charter",
+          "description": "Luxury yacht charter and management",
+          "base_price": 15000,
+          "duration_range": [480, 2880],
+          "skills_required": ["yacht_management", "marine", "customer_service"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 1,
+          "rating_required": 5.0
+        },
+        {
+          "id": "exclusive_hotels",
+          "name": "Exclusive Hotel Reservations",
+          "description": "VIP hotel bookings and experiences",
+          "base_price": 5000,
+          "duration_range": [120, 360],
+          "skills_required": ["hospitality", "relationships", "discretion"],
+          "availability": ["daily"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.8
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Personal Security",
+      "icon": "🛡️",
+      "description": "Executive protection and security services",
+      "enabled": true,
+      "order": 3,
+      "subcategories": [
+        {
+          "id": "executive_protection",
+          "name": "Executive Protection",
+          "description": "Personal security and protection services",
+          "base_price": 10000,
+          "duration_range": [480, 2880],
+          "skills_required": ["security", "protection", "discretion"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 3,
+          "rating_required": 5.0
+        },
+        {
+          "id": "privacy_consulting",
+          "name": "Privacy Consulting",
+          "description": "Personal privacy and security consulting",
+          "base_price": 6000,
+          "duration_range": [180, 360],
+          "skills_required": ["privacy", "security", "consulting"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.9
+        }
+      ]
+    },
+    {
+      "id": "wellness",
+      "name": "Premium Wellness",
+      "icon": "🧘",
+      "description": "Exclusive wellness and spa experiences",
+      "enabled": true,
+      "order": 4,
+      "subcategories": [
+        {
+          "id": "spa_services",
+          "name": "Private Spa Services",
+          "description": "In-home spa and wellness treatments",
+          "base_price": 7000,
+          "duration_range": [120, 480],
+          "skills_required": ["spa", "wellness", "therapy"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.9
+        },
+        {
+          "id": "personal_trainer",
+          "name": "Personal Training",
+          "description": "Exclusive personal fitness training",
+          "base_price": 4000,
+          "duration_range": [60, 180],
+          "skills_required": ["fitness", "training", "motivation"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.8
+        }
+      ]
+    }
+  ],
+  
+  "pricing_tiers": [
+    {
+      "id": "elite",
+      "name": "Elite",
+      "description": "Premium luxury service with dedicated attention",
+      "multiplier": 3.0,
+      "features": ["Priority service", "Dedicated consultant", "VIP treatment", "Express processing"],
+      "support_level": "elite",
+      "response_time": 30
+    },
+    {
+      "id": "royal",
+      "name": "Royal",
+      "description": "Royal treatment with exclusive privileges",
+      "multiplier": 5.0,
+      "features": ["24/7 dedicated butler", "Private jet coordination", "Yacht management", "Exclusive access"],
+      "support_level": "royal",
+      "response_time": 15
+    },
+    {
+      "id": "imperial",
+      "name": "Imperial",
+      "description": "The ultimate luxury experience",
+      "multiplier": 8.0,
+      "features": ["Entire team dedicated", "Unlimited privileges", "Global reach", "White glove service"],
+      "support_level": "imperial",
+      "response_time": 5
+    }
+  ],
+  
+  "urgency_levels": [
+    {
+      "id": "immediate",
+      "name": "Immediate",
+      "description": "Royal immediate service",
+      "multiplier": 3.0,
+      "max_response_time": 15,
+      "availability": ["immediate"]
+    },
+    {
+      "id": "urgent",
+      "name": "Urgent",
+      "description": "Priority attention required",
+      "multiplier": 2.0,
+      "max_response_time": 30,
+      "availability": ["24/7"]
+    },
+    {
+      "id": "discretionary",
+      "name": "Discretionary",
+      "description": "Standard luxury timeframe",
+      "multiplier": 1.0,
+      "max_response_time": 120,
+      "availability": ["business_hours"]
+    }
+  ],
+  
+  "ui_components": {
+    "welcome_message": "🌟 Welcome to Luxury Concierge, where extraordinary experiences await. Your journey to unparalleled service begins here.",
+    "help_message": "💎 Luxury Concierge offers exclusive lifestyle management, premium travel, personal security, and wellness experiences. How may we serve you today?",
+    "error_messages": [
+      "❌ We apologize, but we're unable to accommodate your request at this moment.",
+      "⚠️ Please allow us to arrange an alternative solution for you.",
+      "🚫 Our services are temporarily unavailable. We'll notify you when restored."
+    ],
+    "success_messages": [
+      "✅ Your exclusive request has been beautifully arranged.",
+      "🎉 Welcome to the world of luxury. Your experience begins now.",
+      "📝 Your luxury service is being crafted with exceptional care."
+    ],
+    "confirmation_messages": [
+      "🌟 Please confirm your exclusive arrangements below.",
+      "💎 Review your selection before we proceed with perfection.",
+      "✨ Ready to embark on your extraordinary experience?"
+    ],
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {"text": "💎 Lifestyle Management", "callback_data": "lifestyle", "style": "primary"},
+            {"text": "✈️ Luxury Travel", "callback_data": "travel", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🛡️ Personal Security", "callback_data": "security", "style": "secondary"},
+            {"text": "🧘 Premium Wellness", "callback_data": "wellness", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "📞 Dedicated Assistant", "callback_data": "contact", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ],
+      "service_menu": [
+        {
+          "buttons": [
+            {"text": "🌟 Request Experience", "callback_data": "request_service", "style": "primary"},
+            {"text": "💎 Details", "callback_data": "service_details", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "⏰ Schedule Consultation", "callback_data": "schedule", "style": "secondary"},
+            {"text": "💰 Investment Details", "callback_data": "pricing", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🔙 Back to Categories", "callback_data": "back_to_categories", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ]
+    },
+    "color_scheme": {
+      "primary": "#7c2d12",
+      "secondary": "#fbbf24",
+      "accent": "#dc2626",
+      "background": "#fef7ed",
+      "text": "#451a03",
+      "success": "#059669",
+      "warning": "#d97706",
+      "danger": "#dc2626"
+    },
+    "animations": []
+  },
+  
+  "chat_flow": {
+    "steps": [
+      {
+        "id": "welcome",
+        "name": "Luxury Welcome",
+        "description": "Elegant initial greeting",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": ["category_selection"],
+        "timeout": 0,
+        "retry_count": 0
+      },
+      {
+        "id": "category_selection",
+        "name": "Category Selection",
+        "description": "Client selects luxury service category",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["subcategory_selection"],
+        "timeout": 180,
+        "retry_count": 1
+      },
+      {
+        "id": "subcategory_selection",
+        "name": "Subcategory Selection",
+        "description": "Client selects specific luxury service",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["urgency_selection"],
+        "timeout": 120,
+        "retry_count": 1
+      },
+      {
+        "id": "urgency_selection",
+        "name": "Urgency Selection",
+        "description": "Client selects urgency level",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["details_collection"],
+        "timeout": 60,
+        "retry_count": 1
+      },
+      {
+        "id": "details_collection",
+        "name": "Details Collection",
+        "description": "Collect specific luxury service requirements",
+        "type": "input",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["confirmation"],
+        "timeout": 600,
+        "retry_count": 2
+      },
+      {
+        "id": "confirmation",
+        "name": "Confirmation",
+        "description": "Final confirmation of luxury arrangement",
+        "type": "confirmation",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["completion"],
+        "timeout": 120,
+        "retry_count": 1
+      },
+      {
+        "id": "completion",
+        "name": "Completion",
+        "description": "Luxury arrangement confirmed",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": [],
+        "timeout": 0,
+        "retry_count": 0
+      }
+    ],
+    "triggers": [
+      {
+        "condition": "client_tier == 'royal'",
+        "action": "assign_dedicated_butler",
+        "priority": 15
+      },
+      {
+        "condition": "request_amount > 50000",
+        "action": "escalate_to_director",
+        "priority": 20
+      }
+    ],
+    "fallbacks": [
+      {
+        "error_type": "no_response",
+        "response": "🌟 We're here to ensure your experience is perfect. Would you like to continue with your exclusive arrangement?",
+        "next_step": "category_selection"
+      },
+      {
+        "error_type": "invalid_input",
+        "response": "💎 We appreciate your interest. Please allow us to assist you with our available options.",
+        "next_step": "retry_step"
+      }
+    ]
+  },
+  
+  "integrations": {
+    "payment": {
+      "provider": "stripe",
+      "enabled": true,
+      "currencies": ["USD", "EUR", "GBP", "CHF", "JPY"],
+      "methods": ["card", "bank_transfer", "wire_transfer", "apple_pay", "google_pay"],
+      "webhook_url": "https://luxury-concierge.example.com/webhook/payment",
+      "test_mode": false
+    },
+    "calendar": {
+      "provider": "google_calendar",
+      "enabled": true,
+      "sync_interval": 180,
+      "timezone": "UTC",
+      "working_hours": ["08:00", "20:00"]
+    },
+    "crm": {
+      "provider": "salesforce",
+      "enabled": true,
+      "sync_fields": ["name", "email", "phone", "company", "preferences", "history"],
+      "update_interval": 300,
+      "lead_scoring": true
+    },
+    "analytics": {
+      "provider": "google_analytics",
+      "enabled": true,
+      "events": ["luxury_request", "booking_complete", "payment_received", "vip_upgrade"],
+      "custom_metrics": ["average_transaction_value", "client_retention_rate", "satisfaction_score"],
+      "reporting_interval": 1800
+    },
+    "ai": {
+      "provider": "openai",
+      "enabled": true,
+      "model": "gpt-4",
+      "api_key": "sk-luxury-api-key",
+      "max_tokens": 3000,
+      "temperature": 0.2
+    }
+  },
+  
+  "business_rules": {
+    "max_concurrent_requests": 10,
+    "max_requests_per_user": 50,
+    "request_timeout": 600,
+    "auto_assignment": false,
+    "quality_checks": true,
+    "approval_required": true,
+    "cancellation_policy": "24-hour notice required for cancellations. 75% refund for cancellations 48-24 hours before. No refund for last-minute cancellations.",
+    "refund_policy": "Full refund for services not rendered. Pro-rated refund based on service completion for partially rendered services.",
+    "service_level_agreement": "99.95% uptime guarantee. 24/7 dedicated support for all tiers. Personal service manager for Royal and Imperial tiers."
+  },
+  
+  "compliance": {
+    "data_retention": 730,
+    "gdpr_compliant": true,
+    "ccpa_compliant": true,
+    "encryption": true,
+    "audit_logging": true,
+    "data_processing": [
+      {
+        "purpose": "Luxury service delivery",
+        "legal_basis": "Contract",
+        "retention_period": 730,
+        "third_party_sharing": false
+      },
+      {
+        "purpose": "VIP client management",
+        "legal_basis": "Legitimate interest",
+        "retention_period": 365,
+        "third_party_sharing": false
+      }
+    ]
+  },
+  
+  "deployment": {
+    "environment": "production",
+    "platform": "railway",
+    "regions": ["us-east-1", "eu-west-1", "ap-southeast-1"],
+    "scaling": {
+      "min_instances": 3,
+      "max_instances": 15,
+      "auto_scaling": true,
+      "scaling_threshold": 0.6,
+      "cooldown_period": 180
+    },
+    "backup": {
+      "enabled": true,
+      "frequency": 12,
+      "retention": 90,
+      "encryption": true,
+      "geographic_distribution": true
+    },
+    "security": {
+      "ssl_enabled": true,
+      "rate_limiting": true,
+      "ddos_protection": true,
+      "api_key_required": true,
+      "ip_whitelist": []
+    }
+  },
+  
+  "monitoring": {
+    "enabled": true,
+    "metrics": ["requests", "response_time", "errors", "cpu", "memory", "revenue", "client_satisfaction"],
+    "alerts": [
+      {
+        "name": "High Error Rate",
+        "condition": "error_rate > 0.02",
+        "threshold": 0.02,
+        "severity": "critical",
+        "notification_channels": ["email", "sms", "slack"]
+      },
+      {
+        "name": "High Response Time",
+        "condition": "response_time > 60",
+        "threshold": 60,
+        "severity": "critical",
+        "notification_channels": ["email", "sms"]
+      },
+      {
+        "name": "Client Satisfaction Drop",
+        "condition": "satisfaction_score < 4.5",
+        "threshold": 4.5,
+        "severity": "warning",
+        "notification_channels": ["email", "slack"]
+      }
+    ],
+    "logging": {
+      "level": "info",
+      "format": "json",
+      "retention": 90,
+      "rotation": 24,
+      "sensitive_data_masking": true
+    },
+    "uptime_monitoring": true
+  }
+}

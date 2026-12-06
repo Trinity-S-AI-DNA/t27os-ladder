@@ -1,0 +1,236 @@
+{
+  "api": {
+    "baseUrl": "http://localhost:8080/api/v1/whitelabel",
+    "timeout": 30000,
+    "retries": 3,
+    "headers": {
+      "Content-Type": "application/json",
+      "Accept": "application/json"
+    }
+  },
+  "upload": {
+    "maxFileSize": 10485760,
+    "allowedTypes": [
+      "image/*",
+      ".pdf",
+      ".doc",
+      ".docx",
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".gif",
+      ".svg",
+      ".webp"
+    ],
+    "uploadPath": "/uploads/",
+    "thumbnailPath": "/thumbnails/",
+    "maxConcurrentUploads": 5
+  },
+  "deployment": {
+    "defaultEnv": "development",
+    "sslAutoRenew": true,
+    "cdnEnabled": true,
+    "analyticsEnabled": true,
+    "cachingEnabled": true,
+    "compressionEnabled": true,
+    "environments": {
+      "development": {
+        "domain": "dev.brand.example.com",
+        "ssl": false,
+        "analytics": false,
+        "caching": false,
+        "compression": false
+      },
+      "staging": {
+        "domain": "staging.brand.example.com",
+        "ssl": true,
+        "analytics": true,
+        "caching": true,
+        "compression": true
+      },
+      "production": {
+        "domain": "brand.example.com",
+        "ssl": true,
+        "analytics": true,
+        "caching": true,
+        "compression": true
+      }
+    }
+  },
+  "templates": {
+    "defaultTemplate": "modern",
+    "categories": [
+      "modern",
+      "classic",
+      "minimal",
+      "custom"
+    ],
+    "previewSize": {
+      "width": 300,
+      "height": 200
+    },
+    "thumbnailSize": {
+      "width": 150,
+      "height": 100
+    }
+  },
+  "brand": {
+    "defaultColors": {
+      "primary": "#6366f1",
+      "secondary": "#8b5cf6",
+      "accent": "#10b981",
+      "background": "#ffffff",
+      "text": "#1f2937"
+    },
+    "maxCustomCss": 10000,
+    "maxConfigSize": 5000,
+    "autoBackup": true,
+    "backupInterval": "24h"
+  },
+  "ui": {
+    "theme": "light",
+    "language": "en",
+    "timezone": "UTC",
+    "dateFormat": "YYYY-MM-DD",
+    "timeFormat": "HH:mm:ss",
+    "currency": "USD",
+    "numberFormat": {
+      "decimal": ".",
+      "thousands": ",",
+      "precision": 2
+    }
+  },
+  "security": {
+    "rateLimit": {
+      "enabled": true,
+      "requests": 100,
+      "window": "60s"
+    },
+    "maxLoginAttempts": 5,
+    "lockoutDuration": "15m",
+    "passwordPolicy": {
+      "minLength": 8,
+      "requireUppercase": true,
+      "requireLowercase": true,
+      "requireNumbers": true,
+      "requireSpecial": false
+    },
+    "sessionTimeout": "30m",
+    "cookieSecure": true,
+    "httpOnly": true
+  },
+  "monitoring": {
+    "enabled": true,
+    "metrics": {
+      "responseTime": true,
+      "errorRate": true,
+      "requestCount": true,
+      "cpuUsage": true,
+      "memoryUsage": true,
+      "diskUsage": true
+    },
+    "alerts": {
+      "enabled": true,
+      "thresholds": {
+        "responseTime": 5000,
+        "errorRate": 0.05,
+        "cpuUsage": 0.8,
+        "memoryUsage": 0.8,
+        "diskUsage": 0.9
+      },
+      "notifications": {
+        "email": true,
+        "slack": false,
+        "discord": false
+      }
+    }
+  },
+  "integrations": {
+    "analytics": {
+      "enabled": true,
+      "provider": "google",
+      "trackingId": "UA-XXXXXXXXX-X",
+      "anonymizeIp": true
+    },
+    "cdn": {
+      "enabled": true,
+      "provider": "cloudflare",
+      "apiToken": "your-cdn-token",
+      "zoneId": "your-zone-id"
+    },
+    "ssl": {
+      "enabled": true,
+      "provider": "letsencrypt",
+      "email": "admin@example.com",
+      "staging": false
+    },
+    "storage": {
+      "provider": "local",
+      "path": "/data/storage/",
+      "maxSize": "100GB",
+      "cleanup": {
+        "enabled": true,
+        "interval": "7d",
+        "maxAge": "30d"
+      }
+    }
+  },
+  "logging": {
+    "level": "info",
+    "format": "json",
+    "outputs": [
+      {
+        "type": "file",
+        "path": "/logs/whitelabel.log",
+        "maxSize": "10MB",
+        "maxFiles": 5
+      },
+      {
+        "type": "console",
+        "colorize": true
+      }
+    ],
+    "errors": {
+      "enabled": true,
+      "path": "/logs/errors.log",
+      "maxSize": "10MB",
+      "maxFiles": 3
+    }
+  },
+  "performance": {
+    "caching": {
+      "enabled": true,
+      "ttl": 3600,
+      "maxSize": "100MB",
+      "strategy": "lru"
+    },
+    "compression": {
+      "enabled": true,
+      "algorithm": "gzip",
+      "level": 6
+    },
+    "optimization": {
+      "imageOptimization": true,
+      "cssMinification": true,
+      "jsMinification": true,
+      "bundleAssets": true
+    }
+  },
+  "features": {
+    "darkMode": true,
+    "multiLanguage": true,
+    "multiCurrency": true,
+    "roleBasedAccess": true,
+    "auditLogging": true,
+    "versionControl": true,
+    "autoScaling": false,
+    "loadBalancing": false
+  },
+  "development": {
+    "debug": false,
+    "hotReload": false,
+    "mockApi": false,
+    "devTools": true,
+    "performanceMonitoring": true
+  }
+}

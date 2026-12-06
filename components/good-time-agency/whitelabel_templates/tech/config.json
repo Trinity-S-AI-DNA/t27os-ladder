@@ -1,0 +1,174 @@
+{
+  "id": "tech",
+  "name": "Tech Concierge",
+  "type": "tech",
+  "theme": "modern",
+  "version": "1.0.0",
+  "description": "Technology-powered concierge services for the digital age",
+  "tagline": "Technology-Enabled Services",
+  "primary_color": "#00d4ff",
+  "secondary_color": "#6b46c1",
+  "accent_color": "#10b981",
+  "font_family": "SF Pro Display, sans-serif",
+  "ui_components": {
+    "welcome_message": "Welcome to your Tech Concierge. Where innovation meets service.",
+    "help_message": "Select a service or describe your tech needs. We'll handle the rest.",
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {
+              "text": "💻 Digital Services",
+              "callback_data": "digital_services"
+            },
+            {
+              "text": "📱 Mobile Solutions",
+              "callback_data": "mobile_solutions"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🌐 Web Development",
+              "callback_data": "web_development"
+            },
+            {
+              "text": "🔧 Tech Support",
+              "callback_data": "tech_support"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🤖 AI Integration",
+              "callback_data": "ai_integration"
+            },
+            {
+              "text": "☁️ Cloud Services",
+              "callback_data": "cloud_services"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "service_categories": [
+    {
+      "id": "digital_services",
+      "name": "Digital Services",
+      "icon": "💻",
+      "description": "Digital transformation and online presence services",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "social_media_management",
+          "name": "Social Media Management",
+          "description": "Complete social media strategy and management",
+          "base_price": 300,
+          "duration_range": [4, 8],
+          "skills_required": ["social_media", "content_creation", "analytics"],
+          "availability": ["daily"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.5
+        },
+        {
+          "id": "digital_marketing",
+          "name": "Digital Marketing",
+          "description": "Digital marketing campaigns and analytics",
+          "base_price": 500,
+          "duration_range": [6, 12],
+          "skills_required": ["digital_marketing", "seo", "analytics"],
+          "availability": ["daily"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.7
+        },
+        {
+          "id": "ecommerce_setup",
+          "name": "E-commerce Setup",
+          "description": "Complete e-commerce platform setup and optimization",
+          "base_price": 800,
+          "duration_range": [8, 16],
+          "skills_required": ["ecommerce", "web_development", "payment_systems"],
+          "availability": ["by_request"],
+          "max_requests_per_day": 2,
+          "rating_required": 4.8
+        }
+      ]
+    },
+    {
+      "id": "mobile_solutions",
+      "name": "Mobile Solutions",
+      "icon": "📱",
+      "description": "Mobile app development and mobile services",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "app_development",
+          "name": "App Development",
+          "description": "Custom mobile application development",
+          "base_price": 1500,
+          "duration_range": [12, 24],
+          "skills_required": ["mobile_development", "ui_design", "backend_integration"],
+          "availability": ["by_request"],
+          "max_requests_per_day": 1,
+          "rating_required": 4.9
+        },
+        {
+          "id": "mobile_marketing",
+          "name": "Mobile Marketing",
+          "description": "Mobile marketing campaigns and push notifications",
+          "base_price": 400,
+          "duration_range": [4, 8],
+          "skills_required": ["mobile_marketing", "push_notifications", "analytics"],
+          "availability": ["daily"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.6
+        },
+        {
+          "id": "app_maintenance",
+          "name": "App Maintenance",
+          "description": "Ongoing mobile app maintenance and updates",
+          "base_price": 200,
+          "duration_range": [2, 4],
+          "skills_required": ["mobile_development", "maintenance", "troubleshooting"],
+          "availability": ["daily"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.5
+        }
+      ]
+    }
+  ],
+  "pricing_tiers": [
+    {
+      "id": "startup",
+      "name": "Startup",
+      "description": "Tech concierge for startups and small businesses",
+      "multiplier": 1.0,
+      "features": ["Basic digital services", "Tech support", "Consultation"],
+      "support_level": "Standard",
+      "response_time": 2
+    },
+    {
+      "id": "growth",
+      "name": "Growth",
+      "description": "Advanced tech services for growing businesses",
+      "multiplier": 1.8,
+      "features": ["All startup features", "Advanced analytics", "Custom development", "Priority support"],
+      "support_level": "Priority",
+      "response_time": 1
+    },
+    {
+      "id": "enterprise",
+      "name": "Enterprise",
+      "description": "Enterprise-level tech concierge with custom solutions",
+      "multiplier": 3.0,
+      "features": ["All growth features", "Enterprise solutions", "24/7 support", "Custom integrations"],
+      "support_level": "Dedicated",
+      "response_time": 0.5
+    }
+  ]
+}

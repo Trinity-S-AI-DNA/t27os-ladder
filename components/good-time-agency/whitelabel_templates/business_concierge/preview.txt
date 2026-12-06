@@ -1,0 +1,22 @@
+Business Concierge - Preview Placeholder
+===========================================
+
+This file serves as a placeholder for the brand preview image.
+Replace this with actual brand assets including:
+
+- Logo variations (32x32, 64x64, 128x128, 256x256, 512x512)
+- Service icons
+- Marketing materials
+- Brand guidelines
+
+Template: Business Concierge
+Theme: Professional business services
+Colors: Blue (#2563eb), Gray (#64748b), Amber (#f59e0b)
+Font: Inter
+
+Services Include:
+- Executive Services (👔)
+- Office Services (🏢)
+- Business Support (💼)
+
+Contact: Replace with actual brand contact information

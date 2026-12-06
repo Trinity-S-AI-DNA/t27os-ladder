@@ -1,0 +1,23 @@
+Health Concierge - Preview Placeholder
+=====================================
+
+This file serves as a placeholder for the brand preview image.
+Replace this with actual brand assets including:
+
+- Logo variations (32x32, 64x64, 128x128, 256x256, 512x512)
+- Healthcare service icons
+- Wellness marketing materials
+- Brand guidelines
+
+Template: Health Concierge
+Theme: Health and wellness services
+Colors: Emerald (#059669), Gray (#6b7280), Amber (#f59e0b)
+Font: Nunito
+
+Services Include:
+- Wellness Services (🧘)
+- Medical Services (🏥)
+- Mental Health (🧠)
+- Senior Care (👴)
+
+Contact: Replace with actual brand contact information

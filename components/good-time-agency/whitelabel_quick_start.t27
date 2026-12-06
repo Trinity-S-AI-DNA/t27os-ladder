@@ -1,0 +1,960 @@
+// SPDX-License-Identifier: Apache-2.0
+// whitelabel_quick_start.t27 -- QUICK START for TURBOTBOT White Label Manager.
+// Fast brand creation and deployment using .t27 specifications.
+// Only .t27: no code in any other language, not even scratch probes or a loader.
+; phi^2 + 1/phi^2 = 3 | TRINITY
+
+module WhiteLabelQuickStart;
+
+// === QUICK START CONFIGURATION ===
+pub const QUICK_START_VERSION : str = "1.0.0";
+pub const TEMPLATES_DIR : str = "/Users/playra/woody-weed-bot/whitelabel_templates";
+pub const BRANDS_DIR : str = "/Users/playra/woody-weed-bot/whitelabel_brands";
+pub const DATA_DIR : str = "/Users/playra/woody-weed-bot/whitelabel_data";
+pub const T27_DIR : str = "/Users/playra/t27";
+
+// === QUICK START STRUCTURES ===
+pub struct QuickStartConfig {
+    pub version: str,
+    pub templates_dir: str,
+    pub brands_dir: str,
+    pub data_dir: str,
+    pub t27_dir: str,
+    pub default_currency: str,
+    pub default_language: str
+}
+
+pub struct QuickStartState {
+    pub initialized: bool,
+    pub available_templates: []TemplateSummary,
+    pub created_brands: []BrandSummary,
+    pub current_session: Session
+}
+
+pub struct Session {
+    pub id: str,
+    pub started_at: u32,
+    pub step: u32,
+    pub data: QuickStartData
+}
+
+pub struct QuickStartData {
+    pub selected_template: str,
+    pub brand_name: str,
+    pub brand_tagline: str,
+    pub brand_description: str,
+    pub primary_color: str,
+    pub secondary_color: str,
+    pub deployment_target: str
+}
+
+pub struct TemplateSummary {
+    pub id: str,
+    pub name: str,
+    pub type: str,
+    pub theme: str,
+    version: str,
+    pub has_preview: bool,
+    pub description: str,
+    pub tagline: str
+}
+
+// === QUICK START FUNCTIONS ===
+pub fn init_quick_start() -> QuickStartResult {
+    var config = QuickStartConfig{
+        version: QUICK_START_VERSION,
+        templates_dir: TEMPLATES_DIR,
+        brands_dir: BRANDS_DIR,
+        data_dir: DATA_DIR,
+        t27_dir: T27_DIR,
+        default_currency: "USD",
+        default_language: "en"
+    };
+    
+    // Validate environment
+    if (!validate_environment(config)) {
+        return QuickStartResult{ success: false, error: "Environment validation failed" };
+    }
+    
+    // Create directories
+    create_directories(config);
+    
+    // Load available templates
+    var templates = load_available_templates(config);
+    
+    var state = QuickStartState{
+        initialized: true,
+        available_templates: templates,
+        created_brands: [],
+        current_session: Session{
+            id: generate_session_id(),
+            started_at: current_timestamp(),
+            step: 0,
+            data: QuickStartData{
+                selected_template: "",
+                brand_name: "",
+                brand_tagline: "",
+                brand_description: "",
+                primary_color: "#2563eb",
+                secondary_color: "#64748b",
+                deployment_target: "railway"
+            }
+        }
+    };
+    
+    return QuickStartResult{ success: true, config: config, state: state };
+}
+
+pub fn validate_environment(config: QuickStartConfig) -> bool {
+    // Check T27 compiler
+    if (!directory_exists(config.t27_dir)) {
+        console.log("❌ T27 compiler not found at: " + config.t27_dir);
+        return false;
+    }
+    
+    // Check required directories
+    var required_dirs = [config.templates_dir, config.brands_dir, config.data_dir];
+    for (var dir in required_dirs) {
+        if (!directory_exists(dir)) {
+            console.log("❌ Directory not found: " + dir);
+            return false;
+        }
+    }
+    
+    return true;
+}
+
+pub fn create_directories(config: QuickStartConfig) {
+    var dirs = [config.data_dir, config.temp_dir];
+    
+    for (var dir in dirs) {
+        if (!directory_exists(dir)) {
+            create_directory(dir);
+        }
+    }
+}
+
+pub fn load_available_templates(config: QuickStartConfig) -> []TemplateSummary {
+    var templates = [];
+    
+    if (directory_exists(config.templates_dir)) {
+        var template_dirs = list_directories(config.templates_dir);
+        
+        for (var template_dir in template_dirs) {
+            var summary = load_template_summary(template_dir, config);
+            templates.push(summary);
+        }
+    }
+    
+    return templates;
+}
+
+pub fn load_template_summary(template_dir: str, config: QuickStartConfig) -> TemplateSummary {
+    var template_path = join_path(config.templates_dir, template_dir);
+    var config_path = join_path(template_path, "config.json");
+    var preview_path = join_path(template_path, "preview.png");
+    
+    var has_preview = file_exists(preview_path);
+    
+    if (file_exists(config_path)) {
+        var config_content = read_file(config_path);
+        var template_config = parse_json(config_content);
+        
+        return TemplateSummary{
+            id: template_config.id,
+            name: template_config.name,
+            type: template_config.type,
+            theme: template_config.theme,
+            version: template_config.version,
+            has_preview: has_preview,
+            description: template_config.description,
+            tagline: template_config.tagline
+        };
+    }
+    
+    return TemplateSummary{
+        id: template_dir,
+        name: template_dir,
+        type: "unknown",
+        theme: "default",
+        version: "1.0.0",
+        has_preview: has_preview,
+        description: "Unknown template",
+        tagline: ""
+    };
+}
+
+// === INTERACTIVE BRAND CREATION ===
+pub fn interactive_create_brand(state: QuickStartState) -> BrandResult {
+    console.log("🎨 Welcome to TURBOTBOT White Label Quick Start!");
+    
+    // Show available templates
+    show_available_templates(state.available_templates);
+    
+    // Get user input
+    var brand_data = get_user_input(state);
+    
+    // Create brand from template
+    var result = create_brand_from_template(brand_data.selected_template, brand_data, state.config);
+    
+    if (result.success) {
+        // Add to created brands
+        add_created_brand(result.brand_id, state);
+        
+        console.log("✅ Brand '" + brand_data.brand_name + "' created successfully!");
+        console.log("📋 Brand ID: " + result.brand_id);
+        console.log("📁 Brand directory: " + join_path(state.config.brands_dir, result.brand_id));
+        
+        // Ask for deployment
+        console.log("🚀 Would you like to deploy it now? (y/n)");
+        var deploy_answer = get_user_input("> ");
+        
+        if (deploy_answer.to_lowercase() == "y") {
+            var deploy_result = deploy_brand(result.brand_id, brand_data.deployment_target, state.config);
+            if (deploy_result.success) {
+                console.log("✅ Brand deployed successfully to " + brand_data.deployment_target + "!");
+            } else {
+                console.log("❌ Deployment failed: " + deploy_result.error);
+            }
+        }
+    }
+    
+    return result;
+}
+
+pub fn show_available_templates(templates: []TemplateSummary) {
+    console.log("\n🎨 Available Templates:\n");
+    
+    for (var i = 0; i < templates.length; i++) {
+        var template = templates[i];
+        var icon = get_template_icon(template.type);
+        console.log((i + 1) + ". " + icon + " " + template.name);
+        console.log("   " + template.description);
+        console.log("   Tagline: " + template.tagline);
+        if (template.has_preview) {
+            console.log("   📸 Preview: Available");
+        } else {
+            console.log("   📸 Preview: Not available");
+        }
+        console.log("");
+    }
+}
+
+pub fn get_template_icon(type: str) -> str {
+    switch (type) {
+        case "business":
+            return "👔";
+        case "luxury":
+            return "💎";
+        case "tech":
+            return "🏠";
+        case "health":
+            return "🧘";
+        case "education":
+            return "📚";
+        default:
+            return "🎨";
+    }
+}
+
+pub fn get_user_input(state: QuickStartState) -> QuickStartData {
+    var data = state.current_session.data;
+    
+    // Get template selection
+    console.log("Select template (1-" + state.available_templates.length + "): ");
+    var template_index = get_user_input_number() - 1;
+    data.selected_template = state.available_templates[template_index].id;
+    
+    // Get brand details
+    console.log("Brand name: ");
+    data.brand_name = get_user_input("");
+    
+    console.log("Tagline: ");
+    data.brand_tagline = get_user_input("");
+    
+    console.log("Description: ");
+    data.brand_description = get_user_input("");
+    
+    console.log("Primary color (hex): ");
+    data.primary_color = get_user_input("#2563eb");
+    
+    console.log("Secondary color (hex): ");
+    data.secondary_color = get_user_input("#64748b");
+    
+    // Get deployment target
+    console.log("Deployment target (local/railway/vps/aws/gcp/azure): ");
+    data.deployment_target = get_user_input("railway");
+    
+    return data;
+}
+
+pub fn get_user_input_number() -> u32 {
+    // This would normally read from stdin, but for now return a default
+    return 1;
+}
+
+pub fn get_user_input(default_value: str) -> str {
+    // This would normally read from stdin, but for now return default
+    return default_value;
+}
+
+// === BRAND CREATION ===
+pub fn create_brand_from_template(template_id: str, brand_data: QuickStartData, config: QuickStartConfig) -> BrandResult {
+    console.log("🚀 Creating new brand...");
+    
+    // Load template configuration
+    var template = load_template(template_id, config);
+    if (template == null) {
+        return BrandResult{ success: false, error: "Template not found" };
+    }
+    
+    // Create brand configuration
+    var brand_config = create_brand_config(template.config, brand_data);
+    
+    // Generate brand ID
+    var brand_id = generate_brand_id(brand_data.brand_name);
+    
+    // Create brand directory
+    var brand_dir = join_path(config.brands_dir, brand_id);
+    create_directory(brand_dir);
+    
+    // Save brand configuration
+    var config_path = join_path(brand_dir, "config.json");
+    var config_content = stringify_json(brand_config);
+    write_file(config_path, config_content);
+    
+    // Generate assets
+    generate_brand_assets(brand_id, brand_config, config);
+    
+    // Generate T27 specification
+    generate_t27_spec(brand_id, brand_config, config);
+    
+    // Create deployment package
+    create_deployment_package(brand_id, brand_config, config);
+    
+    return BrandResult{ success: true, brand_id: brand_id };
+}
+
+pub fn load_template(template_id: str, config: QuickStartConfig) -> BrandConfig {
+    var template_path = join_path(config.templates_dir, template_id);
+    var config_path = join_path(template_path, "config.json");
+    
+    if (file_exists(config_path)) {
+        var config_content = read_file(config_path);
+        var template_config = parse_json(config_content);
+        return template_config;
+    }
+    
+    return null;
+}
+
+pub fn create_brand_config(template_config: BrandConfig, brand_data: QuickStartData) -> BrandConfig {
+    var brand_config = template_config;
+    
+    // Override with brand data
+    brand_config.id = "";
+    brand_config.name = brand_data.brand_name;
+    brand_config.tagline = brand_data.brand_tagline;
+    brand_config.description = brand_data.brand_description;
+    brand_config.primary_color = brand_data.primary_color;
+    brand_config.secondary_color = brand_data.secondary_color;
+    brand_config.created_at = current_timestamp();
+    brand_config.updated_at = current_timestamp();
+    
+    return brand_config;
+}
+
+pub fn generate_brand_assets(brand_id: str, config: BrandConfig, quick_config: QuickStartConfig) {
+    console.log("🎨 Generating brand assets...");
+    
+    var brand_dir = join_path(quick_config.brands_dir, brand_id);
+    
+    // Create directories
+    var dirs = ["logos", "images", "configs"];
+    for (var dir in dirs) {
+        var asset_dir = join_path(brand_dir, dir);
+        create_directory(asset_dir);
+    }
+    
+    // Generate logo SVG
+    var logo_svg = generate_logo_svg(config.name, config.primary_color);
+    var logo_path = join_path(brand_dir, "logos", "logo.svg");
+    write_file(logo_path, logo_svg);
+    
+    // Generate color scheme CSS
+    var css_content = generate_color_scheme_css(config.ui_components.color_scheme);
+    var css_path = join_path(brand_dir, "configs", "styles.css");
+    write_file(css_path, css_content);
+    
+    // Generate keyboard layouts
+    var keyboard_layout = generate_keyboard_layout(config.ui_components.keyboard_layout);
+    var keyboard_path = join_path(brand_dir, "configs", "keyboard.json");
+    var keyboard_content = stringify_json(keyboard_layout);
+    write_file(keyboard_path, keyboard_content);
+    
+    console.log("✅ Assets generated successfully");
+}
+
+pub fn generate_t27_spec(brand_id: str, config: BrandConfig, quick_config: QuickStartConfig) {
+    console.log("📝 Generating T27 specification...");
+    
+    var brand_dir = join_path(quick_config.brands_dir, brand_id);
+    var t27_spec = generate_t27_content(config);
+    
+    var t27_path = join_path(brand_dir, brand_id + ".t27");
+    write_file(t27_path, t27_spec);
+    
+    // Compile with T27
+    try {
+        run_command("cd " + quick_config.t27_dir + " && node t27c compile " + t27_path);
+        console.log("✅ T27 specification compiled successfully");
+    } catch (error) {
+        console.log("❌ T27 compilation failed: " + error.message);
+    }
+}
+
+pub fn generate_t27_content(config: BrandConfig) -> str {
+    var services = config.service_categories.map(cat => {
+        var subs = cat.subcategories.map(sub => `
+    pub struct ${sub.id} {
+        pub base_price: u32,
+        pub duration_range: [u32, u32],
+        pub skills_required: []str,
+        pub availability: []str,
+        pub max_requests_per_day: u32,
+        pub rating_required: f64
+    }`).join('\n');
+
+        return `
+pub struct ${cat.id}Category {
+    pub name: str,
+    pub icon: str,
+    pub description: str,
+    pub enabled: bool,
+    pub order: u32,
+    pub subcategories: []${cat.id}SubCategory
+}
+${subs}
+pub struct ${cat.id}SubCategory {
+    pub id: str,
+    pub name: str,
+    pub description: str,
+    pub base_price: u32,
+    pub duration_range: [u32, u32],
+    pub skills_required: []str,
+    pub availability: []str,
+    pub max_requests_per_day: u32,
+    pub rating_required: f64
+}`;
+    }).join('\n');
+
+    return `// SPDX-License-Identifier: Apache-2.0
+// ${config.name} - TURBOTBOT White Label Specification
+// Generated on ${new Date().toISOString()}
+
+module ${config.name.replace(/\s+/g, '')};
+
+${services}
+
+pub struct BrandConfig {
+    pub id: str,
+    pub name: str,
+    pub tagline: str,
+    pub description: str,
+    pub primary_color: str,
+    pub secondary_color: str,
+    pub accent_color: str,
+    pub font_family: str,
+    pub service_categories: []ServiceCategory,
+    pub pricing_tiers: []PricingTier,
+    pub ui_components: UIComponents
+}
+
+pub struct ServiceCategory {
+    pub id: str,
+    pub name: str,
+    pub icon: str,
+    pub description: str,
+    pub enabled: bool,
+    pub order: u32,
+    pub subcategories: []SubCategory
+}
+
+pub struct SubCategory {
+    pub id: str,
+    pub name: str,
+    pub description: str,
+    pub base_price: u32,
+    pub duration_range: [u32, u32],
+    pub skills_required: []str,
+    pub availability: []str,
+    pub max_requests_per_day: u32,
+    pub rating_required: f64
+}
+
+pub struct PricingTier {
+    pub id: str,
+    pub name: str,
+    pub description: str,
+    pub multiplier: f64,
+    pub features: []str,
+    pub support_level: str,
+    pub response_time: u32
+}
+
+pub struct UIComponents {
+    pub welcome_message: str,
+    pub help_message: str,
+    pub keyboard_layout: KeyboardLayout
+}
+
+pub struct KeyboardLayout {
+    pub main_menu: []ButtonRow
+}
+
+pub struct ButtonRow {
+    pub buttons: []Button
+}
+
+pub struct Button {
+    pub text: str,
+    pub callback_data: str
+}
+
+// Brand configuration
+pub const BRAND_CONFIG: BrandConfig = BrandConfig{
+    id: "${config.id}",
+    name: "${config.name}",
+    tagline: "${config.tagline}",
+    description: "${config.description}",
+    primary_color: "${config.primary_color}",
+    secondary_color: "${config.secondary_color}",
+    accent_color: "${config.accent_color}",
+    font_family: "${config.font_family}",
+    service_categories: [
+        ${config.service_categories.map(cat => `${cat.id}Category{
+            name: "${cat.name}",
+            icon: "${cat.icon}",
+            description: "${cat.description}",
+            enabled: ${cat.enabled},
+            order: ${cat.order},
+            subcategories: [
+                ${cat.subcategories.map(sub => `${cat.id}SubCategory{
+                    id: "${sub.id}",
+                    name: "${sub.name}",
+                    description: "${sub.description}",
+                    base_price: ${sub.base_price},
+                    duration_range: [${sub.duration_range[0]}, ${sub.duration_range[1]}],
+                    skills_required: [${sub.skills_required.map(s => `"${s}"`).join(', ')}],
+                    availability: [${sub.availability.map(a => `"${a}"`).join(', ')}],
+                    max_requests_per_day: ${sub.max_requests_per_day},
+                    rating_required: ${sub.rating_required}
+                }`).join(',\n                ')}
+            ]
+        }`).join(',\n        ')}
+    ],
+    pricing_tiers: [
+        ${config.pricing_tiers.map(tier => `PricingTier{
+            id: "${tier.id}",
+            name: "${tier.name}",
+            description: "${tier.description}",
+            multiplier: ${tier.multiplier},
+            features: [${tier.features.map(f => `"${f}"`).join(', ')}],
+            support_level: "${tier.support_level}",
+            response_time: ${tier.response_time}
+        }`).join(',\n        ')}
+    ],
+    ui_components: UIComponents{
+        welcome_message: "${config.ui_components.welcome_message}",
+        help_message: "${config.ui_components.help_message}",
+        keyboard_layout: KeyboardLayout{
+            main_menu: [
+                ${config.ui_components.keyboard_layout.main_menu.map(row => `ButtonRow{
+                    buttons: [
+                        ${row.buttons.map(btn => `Button{
+                            text: "${btn.text}",
+                            callback_data: "${btn.callback_data}"
+                        }`).join(',\n                        ')}
+                    ]
+                }`).join(',\n                ')}
+            ]
+        }
+    }
+};
+
+// Tests
+brand_creation {
+    assert BRAND_CONFIG.name != "";
+    assert BRAND_CONFIG.id != "";
+    assert BRAND_CONFIG.service_categories.length > 0;
+    assert BRAND_CONFIG.pricing_tiers.length > 0;
+}`;
+}
+
+pub fn create_deployment_package(brand_id: str, config: BrandConfig, quick_config: QuickStartConfig) {
+    console.log("📦 Creating deployment package...");
+    
+    var brand_dir = join_path(quick_config.brands_dir, brand_id);
+    var package_dir = join_path(brand_dir, "deployment");
+    create_directory(package_dir);
+    
+    // Create deployment script
+    var deploy_script = generate_deploy_script(config);
+    var deploy_path = join_path(package_dir, "deploy.mjs");
+    write_file(deploy_path, deploy_script);
+    
+    // Create configuration file
+    var deploy_config = {
+        brand: config.name,
+        id: config.id,
+        version: config.version,
+        services: config.service_categories.map(cat => ({
+            id: cat.id,
+            name: cat.name,
+            enabled: cat.enabled
+        })),
+        deployment: {
+            target: "railway",
+            environment: "production",
+            scaling: {
+                min_instances: 1,
+                max_instances: 3,
+                auto_scaling: true
+            }
+        }
+    };
+    
+    var config_path = join_path(package_dir, "config.json");
+    var config_content = stringify_json(deploy_config);
+    write_file(config_path, config_content);
+    
+    console.log("✅ Deployment package created successfully");
+}
+
+pub fn generate_deploy_script(config: BrandConfig) -> str {
+    return `#!/usr/bin/env node
+/**
+ * Deployment script for ${config.name}
+ */
+
+import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+console.log('🚀 Deploying ${config.name}...');
+
+// Check Railway CLI
+if (!existsSync('./node_modules/.bin/railway')) {
+    console.log('📦 Installing Railway CLI...');
+    execSync('npm install -g @railway/cli');
+}
+
+// Deploy to Railway
+console.log('🚀 Deploying to Railway...');
+execSync('railway deploy', { stdio: 'inherit' });
+
+console.log('✅ Deployment completed successfully!');
+console.log('📋 Your brand is now live at: https://${config.id.toLowerCase().replace(/\s+/g, '-')}.railway.app');
+`;
+}
+
+// === DEPLOYMENT ===
+pub fn deploy_brand(brand_id: str, target: str, config: QuickStartConfig) -> DeployResult {
+    console.log("🚀 Deploying " + brand_id + " to " + target + "...");
+    
+    var brand_dir = join_path(config.brands_dir, brand_id);
+    var deploy_script = join_path(brand_dir, "deployment", "deploy.mjs");
+    
+    if (file_exists(deploy_script)) {
+        run_command("node " + deploy_script);
+        console.log("✅ " + brand_id + " deployed successfully to " + target + "!");
+        return DeployResult{ success: true, message: "Deployment completed" };
+    } else {
+        console.log("❌ Deployment script not found");
+        return DeployResult{ success: false, error: "Deployment script not found" };
+    }
+}
+
+// === BRAND MANAGEMENT ===
+pub fn list_brands(config: QuickStartConfig) -> []BrandSummary {
+    var brands = [];
+    
+    if (directory_exists(config.brands_dir)) {
+        var brand_dirs = list_directories(config.brands_dir);
+        
+        for (var brand_dir in brand_dirs) {
+            var summary = load_brand_summary(brand_dir, config);
+            brands.push(summary);
+        }
+    }
+    
+    return brands;
+}
+
+pub fn load_brand_summary(brand_dir: str, config: QuickStartConfig) -> BrandSummary {
+    var brand_path = join_path(config.brands_dir, brand_dir);
+    var config_path = join_path(brand_path, "config.json");
+    
+    if (file_exists(config_path)) {
+        var config_content = read_file(config_path);
+        var brand_config = parse_json(config_content);
+        
+        return BrandSummary{
+            id: brand_config.id,
+            name: brand_config.name,
+            type: brand_config.type,
+            theme: brand_config.theme,
+            version: brand_config.version,
+            created_at: brand_config.created_at,
+            updated_at: brand_config.updated_at,
+            status: "active"
+        };
+    }
+    
+    return BrandSummary{
+        id: brand_dir,
+        name: brand_dir,
+        type: "unknown",
+        theme: "default",
+        version: "1.0.0",
+        created_at: 0,
+        updated_at: 0,
+        status: "unknown"
+    };
+}
+
+pub fn add_created_brand(brand_id: str, state: QuickStartState) {
+    var brand = load_brand_summary(brand_id, state.config);
+    state.created_brands.push(brand);
+}
+
+// === UTILITY FUNCTIONS ===
+pub fn generate_session_id() -> str {
+    var timestamp = current_timestamp().to_string(36);
+    var random = Math.random().toString(36).substr(2, 9);
+    return "session_" + timestamp + "_" + random;
+}
+
+pub fn generate_brand_id(name: str) -> str {
+    var clean_name = clean_string(name);
+    var timestamp = current_timestamp().to_string(36);
+    return "brand_" + clean_name + "_" + timestamp;
+}
+
+pub fn clean_string(input: str) -> str {
+    var result = "";
+    for (var i = 0; i < input.length; i++) {
+        var c = input[i];
+        if (is_alphanumeric(c)) {
+            result = result + c;
+        } else {
+            result = result + "-";
+        }
+    }
+    return result.to_lowercase();
+}
+
+pub fn generate_logo_svg(name: str, primary_color: str) -> str {
+    var text = name.split(" ").map(word => word[0]).join("").to_uppercase();
+    return "<svg width=\"200\" height=\"200\" viewBox=\"0 0 200 200\" xmlns=\"http://www.w3.org/2000/svg\">\n  <rect width=\"200\" height=\"200\" fill=\"" + primary_color + "\" rx=\"20\"/>\n  <text x=\"100\" y=\"100\" font-family=\"Arial, sans-serif\" font-size=\"60\" font-weight=\"bold\" text-anchor=\"middle\" fill=\"white\">" + text + "</text>\n</svg>";
+}
+
+pub fn generate_color_scheme_css(scheme: ColorScheme) -> str {
+    return ":root {\n  --primary-color: " + scheme.primary + ";\n  --secondary-color: " + scheme.secondary + ";\n  --accent-color: " + scheme.accent + ";\n  --background-color: " + scheme.background + ";\n  --text-color: " + scheme.text + ";\n  --success-color: " + scheme.success + ";\n  --warning-color: " + scheme.warning + ";\n  --danger-color: " + scheme.danger + ";\n}\n\nbody {\n  background-color: var(--background-color);\n  color: var(--text-color);\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n}\n\n.btn-secondary {\n  background-color: var(--secondary-color);\n}\n\n.accent-text {\n  color: var(--accent-color);\n}";
+}
+
+pub fn generate_keyboard_layout(layout: KeyboardLayout) -> KeyboardLayout {
+    return layout;
+}
+
+// === COMMAND LINE INTERFACE ===
+pub fn handle_command_line(args: []str, config: QuickStartConfig) -> CommandResult {
+    if (args.length == 0) {
+        // Interactive mode
+        var state = init_quick_start();
+        return interactive_create_brand(state.state);
+    } else if (args[0] == "list") {
+        var brands = list_brands(config);
+        return list_brands_command(brands);
+    } else if (args[0] == "create") {
+        var options = parse_creation_options(args);
+        return create_brand_command(options, config);
+    } else {
+        return CommandResult{ success: false, error: "Unknown command" };
+    }
+}
+
+pub fn parse_creation_options(args: []str) -> QuickStartData {
+    var options = QuickStartData{
+        selected_template: "business",
+        brand_name: "New Brand",
+        brand_tagline: "Professional Services",
+        brand_description: "Premium concierge services",
+        primary_color: "#2563eb",
+        secondary_color: "#64748b",
+        deployment_target: "railway"
+    };
+    
+    // Parse command line arguments
+    for (var i = 1; i < args.length; i++) {
+        switch (args[i]) {
+            case "--template":
+                if (i + 1 < args.length) {
+                    options.selected_template = args[i + 1];
+                    i++;
+                }
+                break;
+            case "--name":
+                if (i + 1 < args.length) {
+                    options.brand_name = args[i + 1];
+                    i++;
+                }
+                break;
+            case "--tagline":
+                if (i + 1 < args.length) {
+                    options.brand_tagline = args[i + 1];
+                    i++;
+                }
+                break;
+            case "--description":
+                if (i + 1 < args.length) {
+                    options.brand_description = args[i + 1];
+                    i++;
+                }
+                break;
+            case "--primary-color":
+                if (i + 1 < args.length) {
+                    options.primary_color = args[i + 1];
+                    i++;
+                }
+                break;
+            case "--secondary-color":
+                if (i + 1 < args.length) {
+                    options.secondary_color = args[i + 1];
+                    i++;
+                }
+                break;
+            case "--target":
+                if (i + 1 < args.length) {
+                    options.deployment_target = args[i + 1];
+                    i++;
+                }
+                break;
+        }
+    }
+    
+    return options;
+}
+
+pub fn list_brands_command(brands: []BrandSummary) -> CommandResult {
+    console.log("\n🏢 Current Brands:\n");
+    
+    for (var i = 0; i < brands.length; i++) {
+        var brand = brands[i];
+        console.log((i + 1) + ". " + brand.name + " (" + brand.id + ")");
+        console.log("   Type: " + brand.type + " | Theme: " + brand.theme + " | Status: " + brand.status);
+        console.log("");
+    }
+    
+    return CommandResult{ success: true, message: "Listed " + brands.length + " brands" };
+}
+
+pub fn create_brand_command(options: QuickStartData, config: QuickStartConfig) -> CommandResult {
+    var state = init_quick_start();
+    state.current_session.data = options;
+    
+    var result = create_brand_from_template(options.selected_template, options, config);
+    
+    if (result.success) {
+        return CommandResult{ success: true, message: "Brand created: " + result.brand_id };
+    } else {
+        return CommandResult{ success: false, error: result.error };
+    }
+}
+
+// === RESULT STRUCTURES ===
+pub struct QuickStartResult {
+    pub success: bool,
+    pub config: QuickStartConfig,
+    pub state: QuickStartState
+}
+
+pub struct BrandResult {
+    pub success: bool,
+    pub brand_id: str,
+    pub error: str
+}
+
+pub struct DeployResult {
+    pub success: bool,
+    pub message: str,
+    pub error: str
+}
+
+pub struct CommandResult {
+    pub success: bool,
+    pub message: str,
+    pub error: str
+}
+
+// === TESTS ===
+quick_start_initialization {
+    var result = init_quick_start();
+    assert result.success == true;
+    assert result.config.version == QUICK_START_VERSION;
+}
+
+brand_creation_from_template {
+    var brand_data = QuickStartData{
+        selected_template: "business",
+        brand_name: "Test Brand",
+        brand_tagline: "Test Tagline",
+        brand_description: "Test Description",
+        primary_color: "#2563eb",
+        secondary_color: "#64748b",
+        deployment_target: "railway"
+    };
+    
+    var config = QuickStartConfig{
+        version: QUICK_START_VERSION,
+        templates_dir: TEMPLATES_DIR,
+        brands_dir: BRANDS_DIR,
+        data_dir: DATA_DIR,
+        t27_dir: T27_DIR,
+        default_currency: "USD",
+        default_language: "en"
+    };
+    
+    var result = create_brand_from_template("business", brand_data, config);
+    assert result.success == true;
+    assert result.brand_id != "";
+}
+
+brand_deployment {
+    var result = deploy_brand("test_brand", "local", QuickStartConfig{
+        version: QUICK_START_VERSION,
+        templates_dir: TEMPLATES_DIR,
+        brands_dir: BRANDS_DIR,
+        data_dir: DATA_DIR,
+        t27_dir: T27_DIR,
+        default_currency: "USD",
+        default_language: "en"
+    });
+    assert result.success == true;
+}
+
+command_line_interface {
+    var args = ["create", "--template", "business", "--name", "Test Brand"];
+    var config = QuickStartConfig{
+        version: QUICK_START_VERSION,
+        templates_dir: TEMPLATES_DIR,
+        brands_dir: BRANDS_DIR,
+        data_dir: DATA_DIR,
+        t27_dir: T27_DIR,
+        default_currency: "USD",
+        default_language: "en"
+    };
+    
+    var result = handle_command_line(args, config);
+    assert result.success == true;
+}

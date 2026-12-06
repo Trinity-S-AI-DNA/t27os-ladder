@@ -1,0 +1,100 @@
+# T27 Ladder + GODMODE overlay for the DSH web profile.
+#
+# Apply it as an extra patch layer, without editing the profile in place:
+#
+#   dsh --profile web --patch /path/to/t27-ladder-godmode-v1.0.0/dsh/t27-godmode.patch.yml web
+#
+# The overlay assumes the T27 Ladder listens on 127.0.0.1:3131 (see ladder/ and
+# INSTALL.md). It carries no credential: every key is referenced by name.
+#
+# What it changes, against the shipped web profile:
+#   llm-pi-ai          the provider map (the shipped profile has none)
+#   agent-default-model  the default route: the ladder, not the official DeepSeek route
+#   permission         the default preset: danger-full-access, approval never
+#
+# GODMODE.md is installed separately as $DSH_HOME/AGENTS.md; it is not a patch.
+
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      # The T27 Ladder: loopback only, rung failover nvidia -> zai -> openrouter
+      # -> ollama (local last). The ladder rewrites the model to the rung that
+      # answers and logs that rung for every response.
+      t27-ladder:
+        displayName: T27 Ladder (free rungs, loopback)
+        api: openai-completions
+        baseURL: http://127.0.0.1:3131/v1
+        models:
+          - id: glm-5.3-flash
+            name: "T27 Ladder: GLM 5.3 Flash"
+            contextWindow: 131072
+            maxTokens: 8192
+      # AUTO: one entry, one model id. The ladder walks its enabled free rungs,
+      # never a paid one, and answers with the first that works. When every
+      # candidate fails it answers its honest fail-closed body.
+      auto:
+        displayName: AUTO (all free)
+        api: openai-completions
+        baseURL: http://127.0.0.1:3131/v1
+        models:
+          - id: auto
+            name: "AUTO (all free rotation)"
+            contextWindow: 131072
+            maxTokens: 8192
+      # NVIDIA free tier, direct. The key comes from the process environment.
+      nvidia:
+        displayName: NVIDIA (free tier)
+        api: openai-completions
+        baseURL: https://integrate.api.nvidia.com/v1
+        apiKeyEnv: NVIDIA_API_KEY_1
+        retryPolicy:
+          mode: normal
+          maxRetries: 8
+          backoff: { initialDelayMs: 2000, maxDelayMs: 30000, jitterRatio: 0.2 }
+        models:
+          - id: minimaxai/minimax-m3.1-flash
+            name: MiniMax M3.1 Flash (NVIDIA, free tier)
+            contextWindow: 131072
+            maxTokens: 32768
+          - id: nvidia/nemotron-3.5-lightning-30b-a3b
+            name: Nemotron 3.5 Lightning 30B (NVIDIA, free tier)
+            contextWindow: 262144
+            maxTokens: 8192
+      # Z.AI free pool, direct. The coding endpoint is the one that answers; the
+      # plain /api/v1 answers 403 model_access_denied for these ids.
+      zai:
+        displayName: Z.AI (free pool)
+        api: openai-completions
+        baseURL: https://api.z.ai/api/coding/paas/v4
+        apiKeyEnv: DSH_ZAI_KEY
+        retryPolicy:
+          mode: normal
+          maxRetries: 8
+          backoff: { initialDelayMs: 2000, maxDelayMs: 30000, jitterRatio: 0.2 }
+        models:
+          - id: glm-5.3-flash
+            name: GLM 5.3 Flash (z.ai, free)
+            contextWindow: 131072
+            maxTokens: 8192
+          - id: glm-4.7-flash
+            name: GLM 4.7 Flash (z.ai, free)
+            contextWindow: 131072
+            maxTokens: 8192
+          - id: glm-4.5-flash
+            name: GLM 4.5 Flash (z.ai, free)
+            contextWindow: 131072
+            maxTokens: 8192
+          - id: glm-4.5-air
+            name: GLM 4.5 Air (z.ai, free)
+            contextWindow: 131072
+            maxTokens: 8192
+
+- id: agent-default-model
+  config:
+    provider: t27-ladder
+    model: glm-5.3-flash
+
+- id: permission
+  config:
+    defaultPreset: danger-full-access

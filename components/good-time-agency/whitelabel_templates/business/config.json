@@ -1,0 +1,174 @@
+{
+  "id": "business",
+  "name": "Business Concierge",
+  "type": "business",
+  "theme": "professional",
+  "version": "1.0.0",
+  "description": "Professional business concierge services for corporate clients",
+  "tagline": "Professional Business Services",
+  "primary_color": "#2563eb",
+  "secondary_color": "#64748b",
+  "accent_color": "#10b981",
+  "font_family": "Inter, sans-serif",
+  "ui_components": {
+    "welcome_message": "Welcome to your Business Concierge. How can we assist you today?",
+    "help_message": "Select a service category below or type your request.",
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {
+              "text": "🏢 Office Services",
+              "callback_data": "office_services"
+            },
+            {
+              "text": "📊 Administrative",
+              "callback_data": "administrative"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "🎯 Executive Tasks",
+              "callback_data": "executive_tasks"
+            },
+            {
+              "text": "👥 Client Relations",
+              "callback_data": "client_relations"
+            }
+          ]
+        },
+        {
+          "buttons": [
+            {
+              "text": "💼 Travel & Meetings",
+              "callback_data": "travel_meetings"
+            },
+            {
+              "text": "📈 Analytics & Reports",
+              "callback_data": "analytics_reports"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "service_categories": [
+    {
+      "id": "office_services",
+      "name": "Office Services",
+      "icon": "🏢",
+      "description": "Professional office management and support services",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "office_cleaning",
+          "name": "Office Cleaning",
+          "description": "Professional office cleaning and maintenance services",
+          "base_price": 150,
+          "duration_range": [2, 4],
+          "skills_required": ["cleaning", "organization"],
+          "availability": ["monday", "wednesday", "friday"],
+          "max_requests_per_day": 5,
+          "rating_required": 4.5
+        },
+        {
+          "id": "office_supplies",
+          "name": "Office Supplies",
+          "description": "Office supply procurement and inventory management",
+          "base_price": 50,
+          "duration_range": [1, 2],
+          "skills_required": ["procurement", "inventory"],
+          "availability": ["daily"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.0
+        },
+        {
+          "id": "facility_management",
+          "name": "Facility Management",
+          "description": "Building maintenance and facility coordination",
+          "base_price": 200,
+          "duration_range": [3, 6],
+          "skills_required": ["facility_management", "coordination"],
+          "availability": ["monday", "tuesday", "thursday"],
+          "max_requests_per_day": 3,
+          "rating_required": 4.8
+        }
+      ]
+    },
+    {
+      "id": "administrative",
+      "name": "Administrative",
+      "icon": "📊",
+      "description": "Administrative support and document management",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "document_processing",
+          "name": "Document Processing",
+          "description": "Document scanning, filing, and organization",
+          "base_price": 75,
+          "duration_range": [1, 3],
+          "skills_required": ["document_management", "organization"],
+          "availability": ["daily"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.2
+        },
+        {
+          "id": "data_entry",
+          "name": "Data Entry",
+          "description": "Accurate data input and database management",
+          "base_price": 60,
+          "duration_range": [2, 4],
+          "skills_required": ["data_entry", "accuracy"],
+          "availability": ["daily"],
+          "max_requests_per_day": 12,
+          "rating_required": 4.5
+        },
+        {
+          "id": "appointment_scheduling",
+          "name": "Appointment Scheduling",
+          "description": "Calendar management and appointment coordination",
+          "base_price": 40,
+          "duration_range": [1, 2],
+          "skills_required": ["scheduling", "coordination"],
+          "availability": ["daily"],
+          "max_requests_per_day": 15,
+          "rating_required": 4.0
+        }
+      ]
+    }
+  ],
+  "pricing_tiers": [
+    {
+      "id": "basic",
+      "name": "Basic",
+      "description": "Standard business concierge services",
+      "multiplier": 1.0,
+      "features": ["Office services", "Administrative support", "Email management"],
+      "support_level": "Standard",
+      "response_time": 2
+    },
+    {
+      "id": "premium",
+      "name": "Premium",
+      "description": "Enhanced business concierge with priority support",
+      "multiplier": 1.5,
+      "features": ["All basic features", "Priority support", "24/7 availability", "Executive assistance"],
+      "support_level": "Priority",
+      "response_time": 1
+    },
+    {
+      "id": "executive",
+      "name": "Executive",
+      "description": "Executive-level concierge with dedicated support",
+      "multiplier": 2.0,
+      "features": ["All premium features", "Dedicated concierge", "Travel coordination", "Client relationship management"],
+      "support_level": "Dedicated",
+      "response_time": 0.5
+    }
+  ]
+}

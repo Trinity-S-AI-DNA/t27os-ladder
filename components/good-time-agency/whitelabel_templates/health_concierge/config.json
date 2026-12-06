@@ -1,0 +1,569 @@
+{
+  "id": "health_concierge_template",
+  "name": "Health Concierge",
+  "type": 3,
+  "theme": "health",
+  "version": "1.0.0",
+  "created_at": 1663084800,
+  "updated_at": 1663084800,
+  
+  "brand_identity": {
+    "logo_url": "https://example.com/health-logo.png",
+    "primary_color": "#059669",
+    "secondary_color": "#6b7280",
+    "accent_color": "#f59e0b",
+    "font_family": "Nunito",
+    "tagline": "Health & Wellness Services",
+    "description": "Comprehensive health and wellness concierge services",
+    "mission": "To support health and wellness through exceptional service and care",
+    "values": ["Compassion", "Professionalism", "Holistic care", "Confidentiality", "Excellence"]
+  },
+  
+  "service_categories": [
+    {
+      "id": "wellness",
+      "name": "Wellness Services",
+      "icon": "🧘",
+      "description": "Personal wellness and self-care programs",
+      "enabled": true,
+      "order": 1,
+      "subcategories": [
+        {
+          "id": "personal_trainer",
+          "name": "Personal Trainer",
+          "description": "In-home personal training and fitness coaching",
+          "base_price": 2000,
+          "duration_range": [60, 120],
+          "skills_required": ["fitness", "nutrition", "motivation", "certified_personal_trainer"],
+          "availability": ["mon", "tue", "thu", "fri", "sat"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.7
+        },
+        {
+          "id": "nutrition_coach",
+          "name": "Nutrition Coach",
+          "description": "Personal nutrition planning and dietary guidance",
+          "base_price": 1800,
+          "duration_range": [60, 90],
+          "skills_required": ["nutrition", "dietetics", "health_coaching"],
+          "availability": ["mon", "wed", "thu", "fri", "sat"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.6
+        },
+        {
+          "id": "mindfulness_coach",
+          "name": "Mindfulness Coach",
+          "description": "Meditation and mindfulness training sessions",
+          "base_price": 1500,
+          "duration_range": [45, 90],
+          "skills_required": ["mindfulness", "meditation", "stress_management"],
+          "availability": ["tue", "thu", "sat", "sun"],
+          "max_requests_per_day": 12,
+          "rating_required": 4.5
+        }
+      ]
+    },
+    {
+      "id": "medical",
+      "name": "Medical Services",
+      "icon": "🏥",
+      "description": "Professional medical and healthcare support",
+      "enabled": true,
+      "order": 2,
+      "subcategories": [
+        {
+          "id": "home_healthcare",
+          "name": "Home Healthcare",
+          "description": "Professional healthcare services at home",
+          "base_price": 3500,
+          "duration_range": [120, 480],
+          "skills_required": ["nursing", "healthcare", "patient_care"],
+          "availability": ["daily"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.8
+        },
+        {
+          "id": "medical_transport",
+          "name": "Medical Transport",
+          "description": "Non-emergency medical transportation",
+          "base_price": 1500,
+          "duration_range": [60, 180],
+          "skills_required": ["medical_transport", "patient_care", "safety"],
+          "availability": ["daily"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.6
+        },
+        {
+          "id": "telehealth",
+          "name": "Telehealth Consultation",
+          "description": "Remote medical consultations and follow-ups",
+          "base_price": 1200,
+          "duration_range": [30, 60],
+          "skills_required": ["telehealth", "medical_consultation", "communication"],
+          "availability": ["daily"],
+          "max_requests_per_day": 15,
+          "rating_required": 4.5
+        }
+      ]
+    },
+    {
+      "id": "mental_health",
+      "name": "Mental Health",
+      "icon": "🧠",
+      "description": "Mental health and wellness support",
+      "enabled": true,
+      "order": 3,
+      "subcategories": [
+        {
+          "id": "therapy_sessions",
+          "name": "Therapy Sessions",
+          "description": "Professional counseling and therapy",
+          "base_price": 3000,
+          "duration_range": [60, 90],
+          "skills_required": ["therapy", "psychology", "counseling"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.9
+        },
+        {
+          "id": "stress_management",
+          "name": "Stress Management",
+          "description": "Personalized stress reduction programs",
+          "base_price": 2000,
+          "duration_range": [90, 180],
+          "skills_required": ["stress_management", "psychology", "wellness"],
+          "availability": ["mon", "wed", "fri", "sat"],
+          "max_requests_per_day": 6,
+          "rating_required": 4.7
+        },
+        {
+          "id": "crisis_support",
+          "name": "Crisis Support",
+          "description": "Immediate mental health crisis support",
+          "base_price": 2500,
+          "duration_range": [60, 120],
+          "skills_required": ["crisis_intervention", "mental_health", "emergency_response"],
+          "availability": ["24/7"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.8
+        }
+      ]
+    },
+    {
+      "id": "senior_care",
+      "name": "Senior Care",
+      "icon": "👴",
+      "description": "Specialized care services for seniors",
+      "enabled": true,
+      "order": 4,
+      "subcategories": [
+        {
+          "id": "elder_assistance",
+          "name": "Elder Assistance",
+          "description": "Daily living assistance for seniors",
+          "base_price": 2500,
+          "duration_range": [120, 480],
+          "skills_required": ["elder_care", "patience", "compassion"],
+          "availability": ["daily"],
+          "max_requests_per_day": 8,
+          "rating_required": 4.8
+        },
+        {
+          "id": "companionship",
+          "name": "Companionship",
+          "description": "Social companionship and engagement",
+          "base_price": 1800,
+          "duration_range": [120, 360],
+          "skills_required": ["companionship", "communication", "elder_care"],
+          "availability": ["daily"],
+          "max_requests_per_day": 10,
+          "rating_required": 4.6
+        },
+        {
+          "id": "memory_care",
+          "name": "Memory Care",
+          "description": "Specialized care for memory conditions",
+          "base_price": 4000,
+          "duration_range": [180, 480],
+          "skills_required": ["memory_care", "dementia_care", "specialized_training"],
+          "availability": ["by_appointment"],
+          "max_requests_per_day": 4,
+          "rating_required": 4.9
+        }
+      ]
+    }
+  ],
+  
+  "pricing_tiers": [
+    {
+      "id": "wellness_basic",
+      "name": "Wellness Basic",
+      "description": "Standard wellness and health services",
+      "multiplier": 1.0,
+      "features": ["Standard support", "Business hours", "Basic wellness programs"],
+      "support_level": "basic",
+      "response_time": 240
+    },
+    {
+      "id": "wellness_premium",
+      "name": "Wellness Premium",
+      "description": "Premium wellness service with priority support",
+      "multiplier": 1.8,
+      "features": ["Priority support", "Extended hours", "Custom wellness plans", "Nutrition coaching"],
+      "support_level": "premium",
+      "response_time": 180
+    },
+    {
+      "id": "health_elite",
+      "name": "Health Elite",
+      "description": "Comprehensive healthcare solution",
+      "multiplier": 3.0,
+      "features": ["24/7 medical support", "Dedicated health team", "Custom care plans", "Emergency response"],
+      "support_level": "elite",
+      "response_time": 60
+    }
+  ],
+  
+  "urgency_levels": [
+    {
+      "id": "health_emergency",
+      "name": "Health Emergency",
+      "description": "Medical emergency response",
+      "multiplier": 2.5,
+      "max_response_time": 30,
+      "availability": ["24/7"]
+    },
+    {
+      "id": "health_priority",
+      "name": "Health Priority",
+      "description": "Priority health support",
+      "multiplier": 1.5,
+      "max_response_time": 120,
+      "availability": ["business_hours"]
+    },
+    {
+      "id": "standard",
+      "name": "Standard",
+      "description": "Regular healthcare timeframe",
+      "multiplier": 1.0,
+      "max_response_time": 480,
+      "availability": ["business_hours"]
+    }
+  ],
+  
+  "ui_components": {
+    "welcome_message": "🌿 Welcome to Health Concierge! Your partner in health and wellness. How can we support your wellness journey today?",
+    "help_message": "🧘 Health Concierge offers wellness services, medical support, mental health care, and senior assistance. Select a category to begin your wellness journey.",
+    "error_messages": [
+      "❌ Health services temporarily unavailable. Please try again later.",
+      "⚠️ We're experiencing high demand. Your wellness is our priority.",
+      "🚫 Unable to process your request at this time. Please contact our wellness team."
+    ],
+    "success_messages": [
+      "✅ Your wellness request has been successfully submitted!",
+      "🎉 Welcome to better health and wellness!",
+      "📝 Your health service request is now being processed with care."
+    ],
+    "confirmation_messages": [
+      "🌿 Please confirm your wellness service details below.",
+      "💚 Review your selection before we proceed with your health journey.",
+      "✅ Ready to confirm your wellness service?"
+    ],
+    "keyboard_layout": {
+      "main_menu": [
+        {
+          "buttons": [
+            {"text": "🧘 Wellness Services", "callback_data": "wellness", "style": "primary"},
+            {"text": "🏥 Medical Services", "callback_data": "medical", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🧠 Mental Health", "callback_data": "mental_health", "style": "secondary"},
+            {"text": "👴 Senior Care", "callback_data": "senior_care", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "📞 Health Support", "callback_data": "contact", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ],
+      "service_menu": [
+        {
+          "buttons": [
+            {"text": "🌿 Request Service", "callback_data": "request_service", "style": "primary"},
+            {"text": "ℹ️ Wellness Details", "callback_data": "service_details", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "⏰ Schedule Appointment", "callback_data": "schedule", "style": "secondary"},
+            {"text": "💰 Wellness Pricing", "callback_data": "pricing", "style": "secondary"}
+          ]
+        },
+        {
+          "buttons": [
+            {"text": "🔙 Back to Categories", "callback_data": "back_to_categories", "style": "secondary"},
+            {"text": "🏠 Main Menu", "callback_data": "main_menu", "style": "secondary"}
+          ]
+        }
+      ]
+    },
+    "color_scheme": {
+      "primary": "#059669",
+      "secondary": "#6b7280",
+      "accent": "#f59e0b",
+      "background": "#f0fdf4",
+      "text": "#14532d",
+      "success": "#10b981",
+      "warning": "#f59e0b",
+      "danger": "#ef4444"
+    },
+    "animations": []
+  },
+  
+  "chat_flow": {
+    "steps": [
+      {
+        "id": "welcome",
+        "name": "Health Welcome",
+        "description": "Wellness-focused greeting",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": ["category_selection"],
+        "timeout": 0,
+        "retry_count": 0
+      },
+      {
+        "id": "category_selection",
+        "name": "Category Selection",
+        "description": "User selects health service category",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["subcategory_selection"],
+        "timeout": 120,
+        "retry_count": 2
+      },
+      {
+        "id": "subcategory_selection",
+        "name": "Subcategory Selection",
+        "description": "User selects specific health service",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["urgency_selection"],
+        "timeout": 90,
+        "retry_count": 2
+      },
+      {
+        "id": "urgency_selection",
+        "name": "Urgency Selection",
+        "description": "User selects health urgency level",
+        "type": "selection",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["health_details"],
+        "timeout": 60,
+        "retry_count": 1
+      },
+      {
+        "id": "health_details",
+        "name": "Health Details",
+        "description": "Collect health information and requirements",
+        "type": "input",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["confirmation"],
+        "timeout": 300,
+        "retry_count": 2
+      },
+      {
+        "id": "confirmation",
+        "name": "Confirmation",
+        "description": "Final confirmation of health service",
+        "type": "confirmation",
+        "required": true,
+        "validation": {"type": "required"},
+        "next_steps": ["completion"],
+        "timeout": 120,
+        "retry_count": 1
+      },
+      {
+        "id": "completion",
+        "name": "Completion",
+        "description": "Health service request completed",
+        "type": "message",
+        "required": false,
+        "validation": {"type": "none"},
+        "next_steps": [],
+        "timeout": 0,
+        "retry_count": 0
+      }
+    ],
+    "triggers": [
+      {
+        "condition": "issue_severity == 'medical_emergency'",
+        "action": "emergency_medical_response",
+        "priority": 30
+      },
+      {
+        "condition": "client_age > 65",
+        "action": "assign_specialist",
+        "priority": 15
+      }
+    ],
+    "fallbacks": [
+      {
+        "error_type": "no_response",
+        "response": "🌿 Our wellness team is here for you. Would you like to continue with your health service request?",
+        "next_step": "category_selection"
+      },
+      {
+        "error_type": "invalid_input",
+        "response": "⚠️ We're here to help with your wellness. Please provide the necessary information or select from available options.",
+        "next_step": "retry_step"
+      }
+    ]
+  },
+  
+  "integrations": {
+    "payment": {
+      "provider": "stripe",
+      "enabled": true,
+      "currencies": ["USD", "EUR", "GBP"],
+      "methods": ["card", "bank_transfer", "apple_pay", "google_pay"],
+      "webhook_url": "https://health-concierge.example.com/webhook/payment",
+      "test_mode": false
+    },
+    "calendar": {
+      "provider": "google_calendar",
+      "enabled": true,
+      "sync_interval": 180,
+      "timezone": "UTC",
+      "working_hours": ["08:00", "20:00"]
+    },
+    "crm": {
+      "provider": "salesforce",
+      "enabled": true,
+      "sync_fields": ["name", "email", "phone", "medical_history", "preferences"],
+      "update_interval": 360,
+      "lead_scoring": true
+    },
+    "analytics": {
+      "provider": "google_analytics",
+      "enabled": true,
+      "events": ["health_request", "appointment_booked", "service_completed", "wellness_journey"],
+      "custom_metrics": ["health_outcomes", "client_satisfaction", "appointment_success_rate"],
+      "reporting_interval": 1800
+    },
+    "ai": {
+      "provider": "openai",
+      "enabled": true,
+      "model": "gpt-4",
+      "api_key": "sk-health-api-key",
+      "max_tokens": 2000,
+      "temperature": 0.2
+    }
+  },
+  
+  "business_rules": {
+    "max_concurrent_requests": 15,
+    "max_requests_per_user": 75,
+    "request_timeout": 360,
+    "auto_assignment": true,
+    "quality_checks": true,
+    "approval_required": true,
+    "cancellation_policy": "24-hour notice required for cancellations. 50% refund for cancellations 24-48 hours before. No refund for last-minute cancellations.",
+    "refund_policy": "Full refund for services not rendered. Pro-rated refund based on service completion for partially rendered services.",
+    "service_level_agreement": "99.9% service availability. 24/7 emergency response. Business hours support for standard services."
+  },
+  
+  "compliance": {
+    "data_retention": 2555,
+    "gdpr_compliant": true,
+    "ccpa_compliant": true,
+    "encryption": true,
+    "audit_logging": true,
+    "data_processing": [
+      {
+        "purpose": "Health service delivery",
+        "legal_basis": "Contract",
+        "retention_period": 2555,
+        "third_party_sharing": false
+      },
+      {
+        "purpose": "Healthcare coordination",
+        "legal_basis": "Consent",
+        "retention_period": 2555,
+        "third_party_sharing": false
+      }
+    ]
+  },
+  
+  "deployment": {
+    "environment": "production",
+    "platform": "railway",
+    "regions": ["us-east-1", "eu-west-1"],
+    "scaling": {
+      "min_instances": 3,
+      "max_instances": 12,
+      "auto_scaling": true,
+      "scaling_threshold": 0.6,
+      "cooldown_period": 300
+    },
+    "backup": {
+      "enabled": true,
+      "frequency": 12,
+      "retention": 90,
+      "encryption": true,
+      "geographic_distribution": true
+    },
+    "security": {
+      "ssl_enabled": true,
+      "rate_limiting": true,
+      "ddos_protection": true,
+      "api_key_required": true,
+      "ip_whitelist": []
+    }
+  },
+  
+  "monitoring": {
+    "enabled": true,
+    "metrics": ["requests", "response_time", "errors", "cpu", "memory", "health_outcomes", "client_satisfaction"],
+    "alerts": [
+      {
+        "name": "High Error Rate",
+        "condition": "error_rate > 0.02",
+        "threshold": 0.02,
+        "severity": "critical",
+        "notification_channels": ["email", "sms", "slack"]
+      },
+      {
+        "name": "Slow Response Time",
+        "condition": "response_time > 300",
+        "threshold": 300,
+        "severity": "warning",
+        "notification_channels": ["email", "slack"]
+      },
+      {
+        "name": "Low Satisfaction",
+        "condition": "satisfaction_score < 4.5",
+        "threshold": 4.5,
+        "severity": "warning",
+        "notification_channels": ["email", "slack"]
+      }
+    ],
+    "logging": {
+      "level": "info",
+      "format": "json",
+      "retention": 90,
+      "rotation": 24,
+      "sensitive_data_masking": true
+    },
+    "uptime_monitoring": true
+  }
+}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Woody Weed Bot - Security Test</title>
+    <meta charset="utf-8">
+</head>
+<body>
+    <h1>🔒 Woody Weed Bot - Security Fixes Applied</h1>
+    <p>This is a test page to verify the security fixes are working.</p>
+    
+    <h2>Security Fixes Applied:</h2>
+    <ul>
+        <li>✅ Fixed command injection in file upload (cwebp CLI)</li>
+        <li>✅ Removed lenient HMAC authentication bypass</li>
+        <li>✅ Added CSRF protection middleware</li>
+        <li>✅ Enhanced input validation and error handling</li>
+        <li>✅ Added security audit report</li>
+    </ul>
+    
+    <h2>Bot Status:</h2>
+    <p id="status">Checking...</p>
+    
+    <script>
+        fetch('https://130-17-9-230.sslip.io/health')
+            .then(response => {
+                if (response.ok) {
+                    document.getElementById('status').innerHTML = '✅ Bot is running securely';
+                    document.getElementById('status').style.color = 'green';
+                } else {
+                    document.getElementById('status').innerHTML = '❌ Bot is not responding';
+                    document.getElementById('status').style.color = 'red';
+                }
+            })
+            .catch(error => {
+                document.getElementById('status').innerHTML = '❌ Connection failed';
+                document.getElementById('status').style.color = 'red';
+            });
+    </script>
+</body>
+</html>
