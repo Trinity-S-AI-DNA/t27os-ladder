@@ -34,7 +34,8 @@ remote requires owner GO.
   over a failure with retries that hide it.
 - Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
 - Before any binary swap run the pinned checks (currently a local untracked
-  script; the `.t27` lane spec in `~/t27` is queued); after any swap watch
+  script; the `.t27` lane spec is committed on `ladder-caps/lane` at
+  `702387c1b`, landing pending); after any swap watch
   `/health`, 502/503, latency and upstream errors.
 
 ## Language law

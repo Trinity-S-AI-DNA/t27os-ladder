@@ -23,7 +23,8 @@ The pinned baseline checks ran from an untracked local script
 (`tests/regression.mjs`, gitignored): authored code in the t27 family is
 `.t27` only (only-t27 law), so no hand-written JS lives in this repository.
 The `.t27` regression lane (`specs/t27os/ladder_caps_regression.t27` in
-`~/t27`) is queued.
+`~/t27`) is committed on branch `ladder-caps/lane` at `702387c1b`;
+landing to master is pending.
 
 ## Canonical homes (one clone each, outside this repo)
 

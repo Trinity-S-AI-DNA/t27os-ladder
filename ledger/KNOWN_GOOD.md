@@ -45,8 +45,9 @@ Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
 - It does not remove the `dsh.json` plaintext-key risk (six keys still need
   delete/redact and rotation -- a separate owner gate).
 - It does not stop a future merge from breaking the caps. That needs pinned
-  regression tests in the repo and a check before the next swap (queued as a
-  lane; the spec home is `specs/t27os/`).
+  regression tests in the repo and a check before the next swap (committed
+  on branch `ladder-caps/lane` at `702387c1b`, landing pending; the spec
+  home is `specs/t27os/`).
 - It is not a monitor. After every swap: watch `/health`, 502/503, latency
   and upstream errors.
 

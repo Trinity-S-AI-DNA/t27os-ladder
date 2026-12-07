@@ -23,7 +23,7 @@ identity values below are unchanged from the 2026-11-22 record.
 | AUTO | VERIFIED -- owner retest in a new DSH chat, 2026-11-22 |
 | Evidence | `evidence/ladder-smoke-2026-11-22.txt` (copy of `~/.t27os/ladder-smoke-2026-11-22.txt`, swap 3 block) |
 | Rollback (one step back) | `~/.t27os/bin/ladder-native.prev-d1ab6a7` (`a5b9bde3b32874c2...`) |
-| Pinned checks | ran locally on 2026-12-06 from an untracked script, 11/11 pass; kept out of the repository per the only-t27 law. The `.t27` lane spec (`specs/t27os/ladder_caps_regression.t27` in `~/t27`) remains the queued home for these pins |
+| Pinned checks | ran locally on 2026-12-06 from an untracked script, 11/11 pass; kept out of the repository per the only-t27 law. The `.t27` lane spec (`specs/t27os/ladder_caps_regression.t27` in `~/t27`) is committed at `702387c1b` on branch `ladder-caps/lane` (5 tests + 2 invariants green on 2026-12-06); landing to master is pending |
 
 ## What it buys
 
@@ -35,7 +35,8 @@ identity values below are unchanged from the 2026-11-22 record.
   (binary sha256 vs ledger, cap constants vs the release-commit spec
   snapshot, `ST_TOO_LARGE` path, chain manifest, live `/health` 200, rungs,
   no key-like strings). The executable pins live in an untracked local
-  script; the `.t27` lane spec in `~/t27` is still queued.
+  script; the `.t27` lane spec is committed on branch `ladder-caps/lane`
+  at `702387c1b` (landing to master pending).
 - **Clear errors:** an oversized reply answers an explicit `502 reply too
   large`, not a generic 503 (`ST_TOO_LARGE` path in the spec snapshot).
 - **Operational baseline:** health 200, long stream 50,429 bytes / 200, small

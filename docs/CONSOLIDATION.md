@@ -86,7 +86,8 @@ provenance; applying it to a live DSH profile stays an owner action.
 The hand-written JS check script stays on disk untracked (`tests/` is
 gitignored) per the only-t27 law; it is not part of any commit. Its
 replacement, the pinned `.t27` lane spec `specs/t27os/ladder_caps_regression.t27`
-in the `~/t27` repo (branch `ladder-caps/lane`), is being authored by a
-dedicated lane session; until it lands, the operational re-check stays the
+in the `~/t27` repo (branch `ladder-caps/lane`), was committed on
+2026-12-06 at `702387c1b` (5 tests + 2 invariants green via `t27b test`);
+until it lands to master, the operational re-check stays the
 manual procedure documented in `ledger/t27os-ladder-512k-caps.md` (health
 200, `shasum -a 256` vs the pinned release sha, chain manifest).
