@@ -68,7 +68,8 @@ identity values below are unchanged from the 2026-11-22 record.
   `REQ_CAP = 524288` and `REPLY_CAP = 524288`.
 - Live health on 127.0.0.1:3131 answered 200: nvidia ok (4 keys) and zai ok
   (5 keys) wired; openrouter and ollama refused, not wired; last_good nvidia.
-- Drift finding: the live `~/.t27os/bin/ladder-native` (sha256
-  `9a82c47ac34434bd...`, dated 2026-12-04) matches no recorded chain entry;
-  see the KNOWN_GOOD.md addendum. The last fully documented state remains
-  swap 5 (`t27os-ladder-8mib-timeouts`, `d6e90ddb...`).
+- Drift finding: RESOLVED 2026-12-09 -- the live `~/.t27os/bin/ladder-native`
+  (sha256 `9a82c47ac34434bd...`, dated 2026-12-04) is identified as the build
+  of commit `1b51ee8c621` (`t27os-ladder-reqcap-4mib`, swap 6); see the
+  KNOWN_GOOD.md addendum 2026-12-09. This release stays the pinned
+  regression baseline but is no longer the live build.

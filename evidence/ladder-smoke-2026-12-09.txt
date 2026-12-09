@@ -1,0 +1,13 @@
+t27os-ladder swap 6 verification 2026-12-09 (live `~/.t27os/bin/ladder-native`)
+
+identity: build of 1b51ee8c621e572299c2eb5cb697d1a3faaa2771 (branch ladder-reqcap-8m, 2026-12-04 11:36 +0700)
+sha256 9a82c47ac34434bdec9d65d2349f6a432ea56d8c7638379ff08d7cd03c54a1c3 (153328 bytes, mtime 2026-12-04 13:03)
+caps: REQ_CAP 4177920 / REPLY_CAP 8388608 (git show 1b51ee8c6:specs/t27os/ladder_serve.t27 lines 105/112; binary string cap:8388608)
+rollback: ladder-native.prev-unknown-d6e90dd (swap 5, d6e90ddb..., t27os-ladder-8mib-timeouts)
+
+smoke (127.0.0.1:3131, live pid):
+- /health 200: rungs nvidia,zai,openrouter,ollama; nvidia keys=4 probe=ok wired; zai keys=5 probe=ok wired; openrouter/ollama refused; last_good nvidia
+- AUTO 600 KiB request 200 (above old 512 KiB REQ_CAP; upstream answered, finish_reason:length on max_tokens=4 probe)
+- pinned checks tests/regression.mjs: 11/11 PASS (release binary sha, spec caps, ledger pins, ST_TOO_LARGE path, chain manifest, live health)
+
+notes: drift finding of 2026-12-06 CLOSED -- live binary identified and recorded in ledger/KNOWN_GOOD.md as t27os-ladder-reqcap-4mib (swap 6).
