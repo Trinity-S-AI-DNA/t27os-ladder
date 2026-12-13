@@ -55,8 +55,9 @@ remote requires owner GO.
   An estimate is labelled an estimate; a dry run never changes a claim.
 - Components under `components/` are provenance snapshots. Do not edit them
   here; the fixed homes keep the live work (see docs/CONSOLIDATION.md).
-- Every report ends with STATUS / WHAT_HAPPENED / WHAT_DONE / WHAT_WAITING /
-  BLOCKERS / NEXT_STEP, the cycle dashboard, and `Requests out:`.
+- Every report ends with the canonical `STATUS` block from
+  `docs/UNIVERSAL_AGENT_PROMPT_V3.md` §12 (`STATUS` / `ISSUE` / `TESTS` /
+  `BLOCKERS` / `NEXT_STEP`). `RETRO` and `MEMORY` follow it.
 
 ## Agent operating prompt (V3)
 
