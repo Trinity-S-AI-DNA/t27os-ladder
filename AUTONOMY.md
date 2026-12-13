@@ -34,7 +34,7 @@ its first step, or ask the owner for one.
 | Steps per task | 25 | tool calls / shell commands |
 | Wall clock per task | 45 min | detached jobs count their own |
 | Same-error retries | 3 | three identical failures ⇒ change approach; if the new approach also fails twice ⇒ stop and report |
-| Token/paid-provider spend | 0 | free rungs only (ladder law); paid calls are section 5 |
+| Token/paid-provider spend | 0 | free rungs only (ladder law); paid calls are section 9 |
 
 **Single kill-switch:** a file `STOP` in the repo root (or the working home).
 Every step checks for it; if present, the agent stops at the next step
