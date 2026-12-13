@@ -19,6 +19,9 @@ Routine work runs without GO (reading, writing, local commits, tests,
 snapshots, evidence, builds, sandboxed installs). Everything in section 9
 waits for `GO: <действие>` from the owner.
 
+This section outranks every speed, autonomy or prioritization rule. On a
+conflict, the stricter gate wins.
+
 ## 1. Done is defined before work starts
 
 Every task is accepted as a **verifiable condition**: tests green, a command
@@ -54,10 +57,10 @@ service it guards is alive — the owner breaks it by hand.
 ## 4. Journal and receipts
 
 Every task writes `journal/<date>-<task>.log` (local-only, gitignored): one
-line per step — goal, command, result, timestamp. Reports follow the
-`AGENTS.md` format (STATUS / WHAT_HAPPENED / WHAT_DONE / WHAT_WAITING /
-BLOCKERS / NEXT_STEP, cycle dashboard, `Requests out:`). The journal is the
-rollback map.
+line per step — goal, command, result, timestamp. Reports use the canonical
+`STATUS` block from `docs/UNIVERSAL_AGENT_PROMPT_V3.md` §12
+(`STATUS` / `ISSUE` / `TESTS` / `BLOCKERS` / `NEXT_STEP`); `RETRO` and
+`MEMORY` follow it. The journal is the rollback map.
 
 ## 5. Rollback by default
 

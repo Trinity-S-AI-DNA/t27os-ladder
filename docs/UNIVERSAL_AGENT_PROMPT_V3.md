@@ -6,6 +6,10 @@
 
 Update milestone: https://github.com/Trinity-S-AI-DNA/t27/milestones
 
+Repo-level gates: [`AUTONOMY.md`](../AUTONOMY.md) §0/§9 outrank this prompt.
+On any conflict, the stricter gate wins; no speed or autonomy rule overrides
+owner GO, safety, or budget.
+
 ## PHI LOOP
 
 /goal → decompose → delegate → execute → collect evidence → verify
@@ -267,27 +271,13 @@ Return only:
 ```text
 STATUS:
 ISSUE:
-MILESTONE:
-ARTIFACT_PATH:
-SCREENSHOT_PATH:
-VISUAL_REGRESSION:
-ACCESSIBILITY:
 TESTS:
-T27L_LOG:
-MODEL_USED:
-COST_TIER:
 BLOCKERS:
 NEXT_STEP:
 ```
 
-If blocked:
-
-```text
-BLOCKED:
-REASON:
-NEEDED_INPUT:
-SAVED_PROGRESS:
-```
+`RETRO` and `MEMORY` follow this block; they do not replace it. When blocked,
+put the reason in `BLOCKERS` and the needed input in `NEXT_STEP`.
 
 Do not write long explanations.
 Do not repeat the task.
@@ -494,6 +484,9 @@ Before starting a new task, check:
 If any answer is "no", stop and report.
 
 ## 23. PRIORITIZATION LAW
+
+Before applying this order, check `AUTONOMY.md` §0/§9. A safety gate or a GO
+gate stops the task regardless of the priority below.
 
 Priority order:
 
