@@ -1,0 +1,142 @@
+// b1_matvec_256x64.t27 — Binary-weight matrix-vector kernel for Lamb Labs alignment.
+//
+// 256 x 64 binary weights {-1, +1}, 64 int8 activations, 256 int16 accumulators.
+// Weight encoding: packed 8 per byte, bit i -> weight i, 0 -> -1, 1 -> +1.
+//   Weight matrix is 256 rows x 64 columns = 16384 weights = 2048 weight bytes.
+//   Layout: row-major. Weight byte for (row, col) = weights[row * 64 + col / 8],
+//   bit position = col % 8.
+// Activation encoding: one byte per activation, int8 two's complement, 64 bytes.
+// Output: 256 int16 values, one per row.
+//
+// This spec is part of the B1 / binary-weight track. SEPARATE from ternary TNF.
+//
+// NOTE: The .t27 compiler currently lowers individual scalar parameters, not
+// arrays or loops. A full 2048-weight-byte + 64-activation-byte parameter list
+// exceeds practical lowering limits. This spec documents the interface; the
+// reference Verilog RTL is in b1/rtl/b1_matvec_256x64.v and the golden model
+// is in b1/golden/b1_matvec_reference.py.
+//
+// Status: PREPARED (interface defined; golden-model verification pending).
+//
+// Future: array/loop constructs in .t27 lowering will enable direct lowering
+// of this matvec spec to Verilog without manual RTL.
+
+module B1MatVec256x64;
+
+// Convert packed binary weight bit to signed value: 0 -> -1, 1 -> +1.
+fn wbit(w: u8, i: u8) -> i8 {
+    if ((w >> i) & 1) == 1 { return 1; }
+    return -1;
+}
+
+// Convert unsigned activation byte to signed int8 (two's complement).
+fn abyte(a: u8) -> i8 {
+    return a as i8;
+}
+
+// Dot product of 64 weights from 8 weight bytes with 64 activations.
+// Each weight byte w[k] holds 8 weights; activation a[k*8 + m] pairs with
+// weight bit m of byte w[k].
+fn dot64(
+    w0: u8, w1: u8, w2: u8, w3: u8, w4: u8, w5: u8, w6: u8, w7: u8,
+    a0: u8, a1: u8, a2: u8, a3: u8, a4: u8, a5: u8, a6: u8, a7: u8,
+    a8: u8,  a9: u8,  a10: u8, a11: u8, a12: u8, a13: u8, a14: u8, a15: u8,
+    a16: u8, a17: u8, a18: u8, a19: u8, a20: u8, a21: u8, a22: u8, a23: u8,
+    a24: u8, a25: u8, a26: u8, a27: u8, a28: u8, a29: u8, a30: u8, a31: u8,
+    a32: u8, a33: u8, a34: u8, a35: u8, a36: u8, a37: u8, a38: u8, a39: u8,
+    a40: u8, a41: u8, a42: u8, a43: u8, a44: u8, a45: u8, a46: u8, a47: u8,
+    a48: u8, a49: u8, a50: u8, a51: u8, a52: u8, a53: u8, a54: u8, a55: u8,
+    a56: u8, a57: u8, a58: u8, a59: u8, a60: u8, a61: u8, a62: u8, a63: u8,
+) -> i16 {
+    let mut acc: i16 = 0;
+    // Byte w0: bits 0-7 pair with activations a0..a7
+    acc = acc + (wbit(w0, 0) * abyte(a0) as i16);
+    acc = acc + (wbit(w0, 1) * abyte(a1) as i16);
+    acc = acc + (wbit(w0, 2) * abyte(a2) as i16);
+    acc = acc + (wbit(w0, 3) * abyte(a3) as i16);
+    acc = acc + (wbit(w0, 4) * abyte(a4) as i16);
+    acc = acc + (wbit(w0, 5) * abyte(a5) as i16);
+    acc = acc + (wbit(w0, 6) * abyte(a6) as i16);
+    acc = acc + (wbit(w0, 7) * abyte(a7) as i16);
+    // Byte w1: bits 0-7 pair with activations a8..a15
+    acc = acc + (wbit(w1, 0) * abyte(a8) as i16);
+    acc = acc + (wbit(w1, 1) * abyte(a9) as i16);
+    acc = acc + (wbit(w1, 2) * abyte(a10) as i16);
+    acc = acc + (wbit(w1, 3) * abyte(a11) as i16);
+    acc = acc + (wbit(w1, 4) * abyte(a12) as i16);
+    acc = acc + (wbit(w1, 5) * abyte(a13) as i16);
+    acc = acc + (wbit(w1, 6) * abyte(a14) as i16);
+    acc = acc + (wbit(w1, 7) * abyte(a15) as i16);
+    // Byte w2: bits 0-7 pair with activations a16..a23
+    acc = acc + (wbit(w2, 0) * abyte(a16) as i16);
+    acc = acc + (wbit(w2, 1) * abyte(a17) as i16);
+    acc = acc + (wbit(w2, 2) * abyte(a18) as i16);
+    acc = acc + (wbit(w2, 3) * abyte(a19) as i16);
+    acc = acc + (wbit(w2, 4) * abyte(a20) as i16);
+    acc = acc + (wbit(w2, 5) * abyte(a21) as i16);
+    acc = acc + (wbit(w2, 6) * abyte(a22) as i16);
+    acc = acc + (wbit(w2, 7) * abyte(a23) as i16);
+    // Byte w3: bits 0-7 pair with activations a24..a31
+    acc = acc + (wbit(w3, 0) * abyte(a24) as i16);
+    acc = acc + (wbit(w3, 1) * abyte(a25) as i16);
+    acc = acc + (wbit(w3, 2) * abyte(a26) as i16);
+    acc = acc + (wbit(w3, 3) * abyte(a27) as i16);
+    acc = acc + (wbit(w3, 4) * abyte(a28) as i16);
+    acc = acc + (wbit(w3, 5) * abyte(a29) as i16);
+    acc = acc + (wbit(w3, 6) * abyte(a30) as i16);
+    acc = acc + (wbit(w3, 7) * abyte(a31) as i16);
+    // Byte w4: bits 0-7 pair with activations a32..a39
+    acc = acc + (wbit(w4, 0) * abyte(a32) as i16);
+    acc = acc + (wbit(w4, 1) * abyte(a33) as i16);
+    acc = acc + (wbit(w4, 2) * abyte(a34) as i16);
+    acc = acc + (wbit(w4, 3) * abyte(a35) as i16);
+    acc = acc + (wbit(w4, 4) * abyte(a36) as i16);
+    acc = acc + (wbit(w4, 5) * abyte(a37) as i16);
+    acc = acc + (wbit(w4, 6) * abyte(a38) as i16);
+    acc = acc + (wbit(w4, 7) * abyte(a39) as i16);
+    // Byte w5: bits 0-7 pair with activations a40..a47
+    acc = acc + (wbit(w5, 0) * abyte(a40) as i16);
+    acc = acc + (wbit(w5, 1) * abyte(a41) as i16);
+    acc = acc + (wbit(w5, 2) * abyte(a42) as i16);
+    acc = acc + (wbit(w5, 3) * abyte(a43) as i16);
+    acc = acc + (wbit(w5, 4) * abyte(a44) as i16);
+    acc = acc + (wbit(w5, 5) * abyte(a45) as i16);
+    acc = acc + (wbit(w5, 6) * abyte(a46) as i16);
+    acc = acc + (wbit(w5, 7) * abyte(a47) as i16);
+    // Byte w6: bits 0-7 pair with activations a48..a55
+    acc = acc + (wbit(w6, 0) * abyte(a48) as i16);
+    acc = acc + (wbit(w6, 1) * abyte(a49) as i16);
+    acc = acc + (wbit(w6, 2) * abyte(a50) as i16);
+    acc = acc + (wbit(w6, 3) * abyte(a51) as i16);
+    acc = acc + (wbit(w6, 4) * abyte(a52) as i16);
+    acc = acc + (wbit(w6, 5) * abyte(a53) as i16);
+    acc = acc + (wbit(w6, 6) * abyte(a54) as i16);
+    acc = acc + (wbit(w6, 7) * abyte(a55) as i16);
+    // Byte w7: bits 0-7 pair with activations a56..a63
+    acc = acc + (wbit(w7, 0) * abyte(a56) as i16);
+    acc = acc + (wbit(w7, 1) * abyte(a57) as i16);
+    acc = acc + (wbit(w7, 2) * abyte(a58) as i16);
+    acc = acc + (wbit(w7, 3) * abyte(a59) as i16);
+    acc = acc + (wbit(w7, 4) * abyte(a60) as i16);
+    acc = acc + (wbit(w7, 5) * abyte(a61) as i16);
+    acc = acc + (wbit(w7, 6) * abyte(a62) as i16);
+    acc = acc + (wbit(w7, 7) * abyte(a63) as i16);
+    return acc;
+}
+
+// Combinational data interface: weights + activations -> 256 accumulator results.
+// 2048 weight bytes (256 rows x 64 cols / 8 bits per byte) +
+// 64 activation bytes (one int8 per column).
+//
+// NOTE: 2112 input parameters + 256 outputs exceeds practical .t27 lowering
+// limits for scalar-parameter specs. This interface is documented here; the
+// reference Verilog implements the same function.
+//
+// pub fn on_comb(
+//     w0: u8, ..., w2047: u8,   // 2048 weight bytes
+//     a0: u8, ..., a63: u8,      // 64 activation bytes
+// ) -> [256]i16 {
+//     ... 256 dot64 calls, one per row ...
+// }
+
+endmodule

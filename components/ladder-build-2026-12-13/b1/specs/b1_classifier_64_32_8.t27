@@ -1,0 +1,27 @@
+// b1_classifier_64_32_8.t27 — B1 tiny classifier spec for Lamb Labs alignment.
+//
+// Architecture: 64 -> 32 -> 8
+//
+//   Layer 1: 64 int8 features x 32x64 B1 weights + int16 bias + ReLU -> 32 int16
+//   Layer 2: 32 int16 features x 8x32 B1 weights + int16 bias -> 8 int16 class scores
+//
+// Weight encoding: packed 8 per byte, bit i -> weight i, 0 -> -1, 1 -> +1.
+// Layer 1 weights: 32 rows x 64 cols = 2048 weights = 256 weight bytes.
+// Layer 2 weights: 8 rows x 32 cols = 256 weights = 32 weight bytes.
+// Activation encoding: one byte per activation, int8 two's complement.
+// Bias encoding: little-endian int16 values.
+//
+// This spec is part of the B1 / binary-weight track. SEPARATE from ternary TNF.
+//
+// NOTE: The .t27 compiler currently lowers individual scalar parameters, not
+// arrays or loops. The full parameter list (256 + 64 + 64 + 32 + 16 bytes)
+// exceeds practical lowering limits. This spec documents the interface; the
+// reference Verilog RTL is in b1/rtl/b1_classifier_64_32_8.v and the golden
+// model is in b1/golden/b1_classifier_reference.py.
+//
+// Status: PREPARED (interface defined; golden-model verification pending).
+//
+// Future: array/loop constructs in .t27 lowering will enable direct lowering
+// of this classifier spec to Verilog without manual RTL.
+
+module B1Classifier64x32x8;

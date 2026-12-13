@@ -1,0 +1,15 @@
+{
+  "skill_id": "skill-14260-1795595074",
+  "session_id": "2026-11-25T08:24:34.389420+00:00#skill-14260-1795595074",
+  "issue_id": "14260",
+  "issue_title": "GOD MESH specs and TRI credit scheme: register mesh paths in vf write gate",
+  "description": "GOD MESH specs and TRI credit scheme: register mesh paths in vf write gate",
+  "started_at": "2026-11-25T08:24:34.389420+00:00",
+  "started_by": "tri-cli",
+  "status": "active",
+  "allowed_paths": [
+    "specs/",
+    "gen/",
+    "tests/"
+  ]
+}

@@ -1,0 +1,121 @@
+// b1_dot_product_256.t27 — Binary weight dot-product kernel for Lamb Labs alignment.
+//
+// 256 binary weights {-1, +1}, int8 activations, int16 accumulator.
+// Weight encoding: packed 8 per byte, bit i → weight i, 0 → -1, 1 → +1.
+// Activation encoding: one byte per activation, int8 two's complement.
+//
+// This spec is part of the B1 / binary-weight track. It is SEPARATE from the
+// ternary TNF track (specs/ternary/). See b1/README.md for status.
+//
+// NOTE: This spec is a WORKING DRAFT. The unrolled structure below processes
+// 32 weight bytes × 8 bits = 256 weights. Activations are passed as 32 bytes
+// where each byte contains ONE int8 activation (bytes 1..31 are zero-padded
+// in the minimal demonstrator; full 256-activation support requires array
+// or loop constructs not yet lowered by gen-verilog).
+//
+// Status: PREPARED (spec compiles; golden-model verification pending).
+
+module B1DotProduct256;
+
+// Convert packed binary weight bit to signed value: 0 → -1, 1 → +1.
+fn wbit(w: u8, i: u8) -> i8 {
+    if ((w >> i) & 1) == 1 { return 1; }
+    return -1;
+}
+
+// Convert unsigned activation byte to signed int8 (two's complement).
+fn abyte(a: u8) -> i8 {
+    return a as i8;
+}
+
+// Dot product of 8 weights from weight byte w with 8 activations from
+// activation bytes a0..a7. Weight bit i pairs with activation a[i].
+fn dot8(w: u8, a0: u8, a1: u8, a2: u8, a3: u8, a4: u8, a5: u8, a6: u8, a7: u8) -> i16 {
+    let mut acc: i16 = 0;
+    let w0 = wbit(w, 0);
+    let w1 = wbit(w, 1);
+    let w2 = wbit(w, 2);
+    let w3 = wbit(w, 3);
+    let w4 = wbit(w, 4);
+    let w5 = wbit(w, 5);
+    let w6 = wbit(w, 6);
+    let w7 = wbit(w, 7);
+    acc = acc + (w0 * abyte(a0) as i16);
+    acc = acc + (w1 * abyte(a1) as i16);
+    acc = acc + (w2 * abyte(a2) as i16);
+    acc = acc + (w3 * abyte(a3) as i16);
+    acc = acc + (w4 * abyte(a4) as i16);
+    acc = acc + (w5 * abyte(a5) as i16);
+    acc = acc + (w6 * abyte(a6) as i16);
+    acc = acc + (w7 * abyte(a7) as i16);
+    return acc;
+}
+
+// Combinational data interface: weights + activations → accumulator result.
+// 32 weight bytes (256 binary weights) + 32 activation bytes (32 int8 activations
+// in the minimal demonstrator; zero-padded beyond byte 31).
+pub fn on_comb(
+    w0: u8, w1: u8, w2: u8, w3: u8, w4: u8, w5: u8, w6: u8, w7: u8,
+    w8: u8, w9: u8, w10: u8, w11: u8, w12: u8, w13: u8, w14: u8, w15: u8,
+    w16: u8, w17: u8, w18: u8, w19: u8, w20: u8, w21: u8, w22: u8, w23: u8,
+    w24: u8, w25: u8, w26: u8, w27: u8, w28: u8, w29: u8, w30: u8, w31: u8,
+    a0: u8, a1: u8, a2: u8, a3: u8, a4: u8, a5: u8, a6: u8, a7: u8,
+) -> i16 {
+    let mut acc: i16 = 0;
+    acc = acc + dot8(w0, a0, a1, a2, a3, a4, a5, a6, a7);
+    // Bytes w1..w31 with zero-padded activations (minimal demonstrator):
+    acc = acc + dot8(w1, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w2, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w3, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w4, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w5, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w6, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w7, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w8, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w9, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w10, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w11, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w12, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w13, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w14, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w15, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w16, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w17, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w18, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w19, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w20, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w21, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w22, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w23, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w24, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w25, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w26, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w27, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w28, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w29, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w30, 0, 0, 0, 0, 0, 0, 0, 0);
+    acc = acc + dot8(w31, 0, 0, 0, 0, 0, 0, 0, 0);
+    return acc;
+}
+
+test b1_dot8_all_pos {
+    // All weights +1, all activations +1 → 8
+    assert_eq(dot8(0xFF, 1, 1, 1, 1, 1, 1, 1, 1), 8);
+}
+
+test b1_dot8_all_neg {
+    // All weights -1 (0x00), all activations +1 → -8
+    assert_eq(dot8(0x00, 1, 1, 1, 1, 1, 1, 1, 1), -8);
+}
+
+test b1_dot8_mixed {
+    // Weights 0b10101010 (+ - + - + - + -), activations all +1 → 0
+    assert_eq(dot8(0xAA, 1, 1, 1, 1, 1, 1, 1, 1), 0);
+}
+
+test b1_dot8_neg_activations {
+    // Weights all +1, activations all -1 (0xFF as u8 = -1 as i8) → -8
+    assert_eq(dot8(0xFF, 255, 255, 255, 255, 255, 255, 255, 255), -8);
+}
+
+endmodule
