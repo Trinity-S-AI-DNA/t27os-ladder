@@ -1,0 +1,17 @@
+{
+  "capture": {
+    "video": "evidence/round71/brio_leds_20s.mp4",
+    "frames": 299,
+    "fps_actual": 14.985,
+    "duration_sec": 19.95,
+    "fft_resolution_hz": 0.0501
+  },
+  "leds": [
+    {"name": "D5", "pixel": [138, 154], "target_hz": 1.5, "fft_dominant_hz": 1.504, "match": true},
+    {"name": "D6", "pixel": [152, 154], "target_hz": 3.0, "fft_dominant_hz": 3.007, "match": true},
+    {"name": "D7", "pixel": [165, 156], "target_hz": 6.0, "fft_dominant_hz": 5.964, "match": true}
+  ],
+  "method": "per-pixel temporal FFT after per-pixel mean subtraction, 0.05 Hz bin width",
+  "verified_bitstream": "m5_clock_test_fixed_openflow.bit",
+  "programming_evidence": "evidence/round71/openfpgaloader_output.txt"
+}

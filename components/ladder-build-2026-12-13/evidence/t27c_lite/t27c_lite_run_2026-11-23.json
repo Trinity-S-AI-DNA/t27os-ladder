@@ -1,0 +1,42 @@
+{
+ "date": "2026-11-23",
+ "status": "PASS",
+ "spec": "specs/ternary/stream_ternary_mac.t27",
+ "spec_sha256": "f46c60b0ba669110f8cf4a169987c7c2e794b317bd6889f0e90e40cfcb158632",
+ "log": [
+  "parsed: codes={'N': 0, 'Z': 1, 'P': 2} positions=27 bits/trit=2 spec_tests=4",
+  "gate1 PASS: golden satisfies all 4 spec-embedded tests",
+  "gate2 PASS: emitted rtl/t27c_lite/dot27_top.v (6767 bytes)",
+  "gate3 PASS: 117/117 bit-exact (incl. 108 randomized, seed 20261123)",
+  "gate4 PASS: yosys synth_xilinx clean; stat captured",
+  "gate5a PASS: emitted rtl/t27c_lite/stream_ternary_mac_top.v (1065 bytes)",
+  "gate5 PASS: 344/344 bit-exact stream cycles (24 streams, en=0 holds: 73 cycles)",
+  "gate6 PASS: yosys synth_xilinx clean; stat captured",
+  "comb parsed: codes={'N': 0, 'Z': 1, 'P': 2} positions=27 bits/trit=2 result=i8 spec_tests=4",
+  "gate7 PASS: comb golden satisfies all 4 spec-embedded tests",
+  "gate8a PASS: emitted rtl/t27c_lite/comb_ternary_dot_top.v (7006 bytes)",
+  "gate8 PASS: 69/69 bit-exact comb vectors (incl. 60 randomized, seed 20261125)",
+  "gate9 PASS: yosys synth_xilinx clean; stat captured"
+ ],
+ "extra": {
+  "vectors_total": 117,
+  "randomized": 108,
+  "mismatches": 0,
+  "stream": {
+   "cycles_total": 344,
+   "streams": 24,
+   "en0_hold_cycles": 73,
+   "mismatches": 0,
+   "seed": 20261124
+  },
+  "comb": {
+   "spec": "specs/ternary/comb_ternary_dot.t27",
+   "spec_sha256": "1cb1bf87cd3f9cb92778ec47f85d079c6514ad532a7f8ee777481dd031ba4651",
+   "vectors_total": 69,
+   "randomized": 60,
+   "mismatches": 0,
+   "seed": 20261125
+  }
+ }
+}
+SHA256_SELF: 19df53da9bd034a8dfb0d6fda85e110c4cf67ac0e271ba0d7830249f0c8fdb3a

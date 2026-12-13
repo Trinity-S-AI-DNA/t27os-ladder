@@ -1,0 +1,44 @@
+// b1_linear_32x64.t27 — B1 linear layer spec for Lamb Labs alignment.
+//
+// Computes: y = activation(W * x + b)
+//
+//   W: 32 x 64 binary weights {-1, +1} (packed 8 per byte)
+//   x: 64 int8 activations (two's complement)
+//   b: 32 int16 biases
+//   y: 32 int16 outputs after activation
+//
+// Weight encoding: packed 8 per byte, bit i -> weight i, 0 -> -1, 1 -> +1.
+// Weight matrix layout: 32 rows x 64 columns = 2048 weights = 256 weight bytes.
+//   Layout: row-major. Weight byte for (row, col) = weights[row * 64 + col / 8],
+//   bit position = col % 8.
+// Activation encoding: one byte per activation, int8 two's complement, 64 bytes.
+// Bias encoding: 32 little-endian int16 values, 64 bytes.
+//
+// Activation modes:
+//   - none:   raw int16 accumulator (Wx + b)
+//   - relu:   max(0, Wx + b)
+//   - clamp8: clamp to int8 range [-128, 127]
+//
+// This spec is part of the B1 / binary-weight track. SEPARATE from ternary TNF.
+//
+// NOTE: The .t27 compiler currently lowers individual scalar parameters, not
+// arrays or loops. A full 256-weight-byte + 64-activation-byte + 64-bias-byte
+// parameter list exceeds practical lowering limits. This spec documents the
+// interface; the reference Verilog RTL is in b1/rtl/b1_linear_32x64.v and the
+// golden model is in b1/golden/b1_linear_reference.py.
+//
+// Status: PREPARED (interface defined; golden-model verification pending).
+//
+// Future: array/loop constructs in .t27 lowering will enable direct lowering
+// of this linear layer spec to Verilog without manual RTL.
+//
+// pub fn on_comb(
+//     w0: u8, ..., w255: u8,   // 256 weight bytes
+//     a0: u8, ..., a63: u8,    // 64 activation bytes
+//     b0: u8, ..., b63: u8,    // 64 bias bytes (32 int16)
+//     mode: u8,                // activation mode: 0=none, 1=relu, 2=clamp8
+// ) -> [32]i16 {
+//     ... 32 dot64 + bias + activation, one per row ...
+// }
+
+module B1Linear32x64;

@@ -4,8 +4,9 @@ One home for the T27 Ladder operations record and the consolidated T27-OS
 agent work: ladder, ECSM lane, GPU-migrate lane, browser-agent,
 good-time-agency, t27-mcp and the reels MCP server.
 
-Local-only repository: no remote configured, first push requires owner GO.
-Created 2026-12-06. Operating law: AGENTS.md (GODMODE ON, GO list included).
+Canonical repository (GitHub: `gHashTag/t27os-ladder`). Pushing and merging
+require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
+(GODMODE ON, GO list included).
 
 ## Layout
 
@@ -17,7 +18,8 @@ Created 2026-12-06. Operating law: AGENTS.md (GODMODE ON, GO list included).
 | `releases/CHAIN_SHA256SUMS` | sha256 of every live and `prev-*` binary in `~/.t27os/bin` |
 | `evidence/ladder-smoke-2026-11-22.txt` | The swap-by-swap smoke evidence behind the ledger |
 | `docs/CONSOLIDATION.md` | Provenance map: what came from where, how, and what stayed home |
-| `components/` | Read-only snapshots of the seven consolidated work streams |
+| `components/ladder-build-2026-12-13/` | The 2026-12-13 local build (M5 evidence, b1 RTL/specs, hardware photos, SETUP_GUIDE), folded in from the duplicate `t27-ladder`/`t27-local-build` repos |
+| `components/` | Read-only snapshots of the consolidated work streams |
 
 The pinned baseline checks ran from an untracked local script
 (`tests/regression.mjs`, gitignored): authored code in the t27 family is

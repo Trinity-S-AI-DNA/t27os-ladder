@@ -16,6 +16,7 @@ holds the captured state so the operations record is self-contained.
 | `components/good-time-agency/` | `~/good-time-agency` | `git archive HEAD` | Full tracked tree at `87248fc` (strict dark default); 560 files, 6.5 MiB -- no build artifacts, no `.git` |
 | `components/mcp/` | `~/t27-mcp` | `git archive HEAD` | Full tracked tree at `436e36f` (feat/t27f-live-hud); 66 files |
 | `components/reels/` | `~/999-multibots-telegraf` | `cp` of the reels-owned files | `src/reels-mcp/{main,server}.ts`, `scripts/reels-mcp-smoke.mjs`, `scripts/reel-check.py`; the 970 MiB repo stays home |
+| `components/ladder-build-2026-12-13/` | `github.com/gHashTag/t27-ladder` @ `a556db9` (identical tree also pushed as `t27-local-build`) | `git clone --depth 1` + `rsync` (no `.git`) | The 2026-12-13 local build: M5 heartbeat evidence, b1 RTL/specs/tests, specs, Makefile, SETUP_GUIDE, hardware photos and logs. 460 files. Source scanned for secrets (none). |
 
 ## What was deliberately NOT copied
 
@@ -91,3 +92,19 @@ in the `~/t27` repo (branch `ladder-caps/lane`), was committed on
 until it lands to master, the operational re-check stays the
 manual procedure documented in `ledger/t27os-ladder-512k-caps.md` (health
 200, `shasum -a 256` vs the pinned release sha, chain manifest).
+
+## Addendum 2026-12-13/14 -- duplicate repositories folded in
+
+Two repositories created on 2026-12-13 carried the same local-build tree:
+
+- `gHashTag/t27-ladder` (`restore-godmesh-specs`, HEAD `a556db9`)
+- `gHashTag/t27-local-build` (same tree; only `README.md` differs)
+
+Their useful content is now captured here as
+`components/ladder-build-2026-12-13/` (460 files, source `a556db9`). The two
+public duplicates are superseded by this repository and should be archived by
+the owner (deletion requires explicit GO; nothing outside this repo was
+deleted by this consolidation).
+
+No credentials were copied. A shape-only scan of the source tree found no
+token-like values and no `.env`/`*.pem`/`*.key` files.
