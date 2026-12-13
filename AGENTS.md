@@ -57,3 +57,11 @@ remote requires owner GO.
   here; the fixed homes keep the live work (see docs/CONSOLIDATION.md).
 - Every report ends with STATUS / WHAT_HAPPENED / WHAT_DONE / WHAT_WAITING /
   BLOCKERS / NEXT_STEP, the cycle dashboard, and `Requests out:`.
+
+## Agent operating prompt (V3)
+
+All T27OS agents, lanes and subagents run under
+`docs/UNIVERSAL_AGENT_PROMPT_V3.md` (economy-first, evidence-first,
+UI Kit-first, self-improvement loop: task -> evidence -> retro -> rule ->
+memory -> next task). It does not re-grant any external action; the GO list
+above still applies.
