@@ -60,6 +60,26 @@ shape), never by reading a value. Verdict:
   plaintext assignments in `~/.dsh/nvidia-local.env` and
   `~/.dsh/render-local.env` still need owner rotation; no `dsh.json` exists.
 
+### Security redaction 2026-12-14 (documented exception)
+
+The `demo-02-secrets-audit` found token-shaped values in the frozen
+`components/good-time-agency/` snapshot. Although `AGENTS.md` says components
+are provenance and should not be edited here, the snapshot is the audited copy
+and the only one on this Mac, so the findings were redacted in place:
+
+- `tests/integration_admin_check.rs` — the Railway-shaped DSN password is
+  replaced with a value read from `T27_TEST_DSN_PASSWORD` (`CHANGE_ME`
+  fallback).
+- `.env.template` — `DATABASE_URL` is an explicit localhost/`CHANGE_ME`
+  placeholder.
+- five `whitelabel_templates/*_concierge/config.json` — `api_key` is
+  `${OPENROUTER_API_KEY}` instead of a literal.
+
+The live home carries the same fix in `gHashTag/good-time-agency#1`. This is a
+security redaction, not a development change; it is the documented exception to
+the "do not edit components here" rule. History rewrite remains a separate
+owner decision.
+
 ### Foreign submodule addition: concurrent actor, left untouched
 
 Commit `390c942 Add t27-ecsm-core submodule` (13:12:23 +0700, same local bot

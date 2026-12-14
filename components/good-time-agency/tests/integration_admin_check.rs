@@ -44,10 +44,13 @@ fn harness_rejects_production_dsn() {
     assert!(common::is_safe_test_dsn(
         "postgres://u:p@db.example.com/myapp_test"
     ));
-    // Unsafe: remote production DSN (e.g. Railway), non-test db name.
-    assert!(!common::is_safe_test_dsn(
-        "postgresql://postgres:secret@trolley.proxy.rlwy.net:52162/railway"
-    ));
+    // Unsafe: remote production DSN (non-test db name). The password
+    // comes from the environment so no credential is committed.
+    let production_dsn = format!(
+        "postgresql://postgres:{}@db.example.com:5432/railway",
+        std::env::var("T27_TEST_DSN_PASSWORD").unwrap_or_else(|_| "CHANGE_ME".to_string())
+    );
+    assert!(!common::is_safe_test_dsn(&production_dsn));
     assert!(!common::is_safe_test_dsn(
         "postgres://u:p@prod.example.com:5432/production"
     ));

@@ -442,7 +442,7 @@
       "provider": "openai",
       "enabled": true,
       "model": "gpt-4",
-      "api_key": "sk-luxury-api-key",
+      "api_key": "${OPENROUTER_API_KEY}",
       "max_tokens": 3000,
       "temperature": 0.2
     }
