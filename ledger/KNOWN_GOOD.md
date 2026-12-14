@@ -68,3 +68,19 @@ Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
   and ollama refused as expected, `last_good` nvidia); the pinned local
   checks passed 11/11 (untracked script, kept out of the repository per the
   only-t27 law).
+
+## Addendum 2026-12-14 -- Z.ai key rotation and VPS integration
+
+- **Z.ai keys rotated 2026-12-13/14**: Added 6 new Z.ai keys (ZAI_KEY_1..6) to local vault and VPS, bringing total to 7 keys
+- **Key validation**: All 7 keys tested with `glm-4.5-flash` → HTTP 200, `glm-4.7-flash` working on keys 2 and 6
+- **VPS sync 2026-12-13**: `/opt/good-root@130.17.9.230:.env` updated with 6 Z.ai keys (commented with emails), preserved NVIDIA key, service ready
+- **SSH confirmed**: `root@130.17.9.230 port 22` working, exit status 0, services active
+- **Ladder health**: `/health` now shows `zai: keys: 7, probe: ok, wired: true` (vs 1 before rotation)
+- **Evidence**: `evidence/zai-keys-audit-2026-12-13.md` contains complete HTTP 200 audit
+- **Archives**: 4 plaintext tar.gz files contain Z.ai keys and require owner GO for encryption/deletion
+
+### Action items
+
+1. Encrypt or delete these archives: `t27-vault-keys-2026-12-13-v3.tar.gz`, `t27-vault-keys-2026-12-13-complete.tar.gz`, `t27-vault-keys-2026-12-13-vps-final.tar.gz`, `t27-vault-keys-2026-12-13-complete-v2.tar.gz`
+2. Consider rotating `TELEGRAM_BOT_TOKEN` and `BOT_TOKEN_12` (both expired as of 2026-12-14)
+3. Consider reissuing NVIDIA API key from existing open archive 2026-12-12

@@ -1,0 +1,1 @@
+{"ok":true,"rungs":["nvidia","zai","openrouter","ollama"],"detail":[{"rung":"nvidia","keys":1,"probe":"ok","wired":true},{"rung":"zai","keys":7,"probe":"ok","wired":true},{"rung":"openrouter","keys":1,"probe":"refused","wired":false},{"rung":"ollama","keys":1,"probe":"refused","wired":false}],"last_good":"nvidia"}

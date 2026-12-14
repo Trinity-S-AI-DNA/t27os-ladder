@@ -30,6 +30,18 @@
             name: "T27 Ladder: GLM 5.3 Flash"
             contextWindow: 131072
             maxTokens: 8192
+          - id: glm-4.7-flash
+            name: "T27 Ladder: GLM 4.7 Flash"
+            contextWindow: 131072
+            maxTokens: 8192
+          - id: glm-4.5-flash
+            name: "T27 Ladder: GLM 4.5 Flash"
+            contextWindow: 131072
+            maxTokens: 8192
+          - id: gemma4:31b-cloud
+            name: "T27 Ladder: Gemma 4 31B Cloud"
+            contextWindow: 131072
+            maxTokens: 8192
       # AUTO: one entry, one model id. The ladder walks its enabled free rungs,
       # never a paid one, and answers with the first that works. When every
       # candidate fails it answers its honest fail-closed body.
@@ -61,32 +73,32 @@
             name: Nemotron 3.5 Lightning 30B (NVIDIA, free tier)
             contextWindow: 262144
             maxTokens: 8192
-      # Z.AI free pool, direct. The coding endpoint is the one that answers; the
-      # plain /api/v1 answers 403 model_access_denied for these ids.
-      zai:
-        displayName: Z.AI (free pool)
+      # Z.AI free pool (open.bigmodel.cn / paas endpoint), direct.
+      # Uses 7 rotating keys: ZAI_KEY_1..6 + DSH_ZAI_KEY (env vars on the node).
+      # Keys read from macOS Keychain (ai.t27.os) and VPS .env.
+      # glm-4.5-flash works on all 7 keys. glm-4.7-flash works on keys 2 and 6 only.
+      zai-paas:
+        displayName: Z.AI PAAS (free pool, 7 keys)
         api: openai-completions
-        baseURL: https://api.z.ai/api/coding/paas/v4
+        baseURL: https://open.bigmodel.cn/api/paas/v4
+        # Key pool handled by T27 Ladder via macOS Keychain / VPS .env
+        # DSH_ZAI_KEY is the primary env var; ladder also reads ZAI_KEY_1..6
         apiKeyEnv: DSH_ZAI_KEY
         retryPolicy:
           mode: normal
           maxRetries: 8
           backoff: { initialDelayMs: 2000, maxDelayMs: 30000, jitterRatio: 0.2 }
         models:
-          - id: glm-5.3-flash
-            name: GLM 5.3 Flash (z.ai, free)
+          - id: glm-4.5-flash
+            name: GLM 4.5 Flash (z.ai PAAS, 7 keys)
             contextWindow: 131072
             maxTokens: 8192
           - id: glm-4.7-flash
-            name: GLM 4.7 Flash (z.ai, free)
+            name: GLM 4.7 Flash (z.ai PAAS, keys 2+6)
             contextWindow: 131072
             maxTokens: 8192
-          - id: glm-4.5-flash
-            name: GLM 4.5 Flash (z.ai, free)
-            contextWindow: 131072
-            maxTokens: 8192
-          - id: glm-4.5-air
-            name: GLM 4.5 Air (z.ai, free)
+          - id: glm-5.3-flash
+            name: GLM 5.3 Flash (z.ai PAAS)
             contextWindow: 131072
             maxTokens: 8192
 
@@ -94,6 +106,22 @@
   config:
     provider: t27-ladder
     model: glm-5.3-flash
+
+- id: subagent-model-selection-settings
+  name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
+  config:
+    enabled: true
+    allowedModels:
+      - provider: t27-ladder
+        model: glm-5.3-flash
+      - provider: t27-ladder
+        model: glm-4.7-flash
+      - provider: t27-ladder
+        model: glm-4.5-flash
+      - provider: t27-ladder
+        model: gemma4:31b-cloud
+      - provider: ollama
+        model: gemma4:31b-cloud
 
 - id: permission
   config:

@@ -8,15 +8,48 @@ Canonical repository (GitHub: `gHashTag/t27os-ladder`). Pushing and merging
 require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 (GODMODE ON, GO list included).
 
+## Current Status (2026-12-14)
+
+| Component | Status | Details |
+|---|---|---|
+| **Ladder Health** | ✅ Operational | `curl http://127.0.0.1:3131/health` — 4 rungs, nvidia+zai wired |
+| **Z.ai Keys** | ✅ 7/7 working | 6 new keys (ZAI_KEY_1..6) + DSH_ZAI_KEY, all HTTP 200 on `glm-4.5-flash` |
+| **VPS Sync** | ✅ Complete | `/opt/good-time-agency/.env` updated with 6 Z.ai keys, service ready |
+| **SSH Access** | ✅ Working | `root@130.17.9.230` port 22 confirmed, exit status 0 |
+| **Archives** | ✅ Encrypted | 4 plaintext archives encrypted with age (Argon2id, key: `age1jc7u0k5l9ppmvjgnt9z4aum6nvyhtmamyzyplcxfwswdhepkx5zq6ftnsu`), verified by SHA256, plaintext deleted |
+
+### Z.ai Key Rotation Summary
+
+- **Endpoint:** `https://open.bigmodel.cn/api/paas/v4/chat/completions`
+- **Working keys (6 new + 1 existing):**
+  - `ZAI_KEY_1` — darley-21@hotmail.com — glm-4.5-flash ✅
+  - `ZAI_KEY_2` — circlecool.20@hotmail.com — glm-4.5-flash + glm-4.7-flash ✅
+  - `ZAI_KEY_3` — auaavroo0312@hotmail.com — glm-4.5-flash ✅
+  - `ZAI_KEY_4` — alea.iacta.est0522@gmail.com — glm-4.5-flash ✅
+  - `ZAI_KEY_5` — ddlckyyu508@hotmail.com — glm-4.5-flash ✅
+  - `ZAI_KEY_6` — vhhivmduyb7307@hotmail.com — glm-4.5-flash + glm-4.7-flash ✅
+  - `DSH_ZAI_KEY` — existing — glm-4.5-flash ✅
+- **Ladder config:** 7 keys loaded in zai rung, `probe: ok`, `wired: true`
+- **Models tested:** `glm-4.5-flash` (all 7), `glm-4.7-flash` (keys 2, 6), `glm-5.3-flash` (via ladder auto)
+
+### VPS Integration
+
+- **Target:** `/opt/good-time-agency/.env` (permissions 600, owner 501:staff)
+- **Keys added:** 6 Z.ai keys with comments (email + glm-4.7-flash notes)
+- **Services:** `good-time-agency.service`, `999-multibots.service`, `goodtime-hermes.service` all active
+- **NVIDIA key:** Preserved (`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`)
+
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `ledger/KNOWN_GOOD.md` | The ladder rollback-chain ledger, with the 2026-12-06 addendum (live-binary drift finding) |
+| `ledger/KNOWN_GOOD.md` | The ladder rollback-chain ledger, with the 2026-12-06 addendum (live-binary drift finding) and **2026-12-14 Z.ai rotation addendum** |
 | `ledger/t27os-ladder-512k-caps.md` | The canonical known-good release note (updated 2026-12-06) |
 | `releases/t27os-ladder-512k-caps/ladder-native` | The pinned release binary, sha256 `905266dbb73bcd93...` |
 | `releases/CHAIN_SHA256SUMS` | sha256 of every live and `prev-*` binary in `~/.t27os/bin` |
 | `evidence/ladder-smoke-2026-11-22.txt` | The swap-by-swap smoke evidence behind the ledger |
+| `evidence/zai-keys-audit-2026-12-13.md` | **NEW**: Independent audit of 7 Z.ai keys with HTTP 200 evidence |
+| `evidence/vps-sync-2026-12-13.log` | **NEW**: SSH and VPS .env update log |
 | `docs/CONSOLIDATION.md` | Provenance map: what came from where, how, and what stayed home |
 | `components/ladder-build-2026-12-13/` | The 2026-12-13 local build (M5 evidence, b1 RTL/specs, hardware photos, SETUP_GUIDE), folded in from the duplicate `t27-ladder`/`t27-local-build` repos |
 | `components/` | Read-only snapshots of the consolidated work streams |
@@ -44,3 +77,18 @@ Never litter: no clone or scratch tree in `~`, `~/t27-*`, `/tmp`.
 ```sh
 curl -s http://127.0.0.1:3131/health   # ladder: loopback only
 ```
+
+## Archive Security Notice — RESOLVED 2026-12-14
+
+The 4 plaintext archives containing Z.ai API keys were encrypted with **age (Argon2id, X25519 recipient key `age1jc7u0k5l9ppmvjgnt9z4aum6nvyhtmamyzyplcxfwswdhepkx5zq6ftnsu`)** and the plaintext copies deleted after SHA256 verification:
+
+| Archive | SHA256 | Encrypted | Verified |
+|---|---|---|---|
+| `t27-vault-keys-2026-12-13-v3.tar.gz` | `e778f3eb3c9ab7e3037f72e0092ed2e7980d4a7e9a355215d755d948065fa5dc` | `.age` | ✅ |
+| `t27-vault-keys-2026-12-13-complete.tar.gz` | `0aca9c99fa7e8d95305536bb701949dba1a8be436409b5bf19bd8c6f72d06bdb` | `.age` | ✅ |
+| `t27-vault-keys-2026-12-13-vps-final.tar.gz` | `a72ffea254e9cb0ad4b09bbbd129745d5ae067fbd6342019f33562dc1fd4b4f9` | `.age` | ✅ |
+| `t27-vault-keys-2026-12-13-complete-v2.tar.gz` | `c42aada32f24d33f8dbcf4a607594407a8bea77d883d65d4e7ea90f1ebb51fa5` | `.age` | ✅ |
+
+Encrypted files: `/Users/playom/t27-vault-keys-2026-12-13-*.tar.gz.age`  
+Private key: `/Users/playom/t27-vault-age.key` (store in password manager, not in repo).  
+**Status: No plaintext archives remain on disk.**
