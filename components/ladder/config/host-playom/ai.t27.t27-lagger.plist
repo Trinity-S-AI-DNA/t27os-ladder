@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>ai.t27.t27-lagger</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/node</string>
+        <string>/Users/playom/.t27os/bin/t27-lagger.mjs</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>T27_LAGGER_PORT</key>
+        <string>3200</string>
+        <key>T27_LAGGER_POLICY_BIN</key>
+        <string>/Users/playom/.t27os/bin/preflight_bin</string>
+        <key>T27_LAGGER_CANCEL_BIN</key>
+        <string>/Users/playom/.t27os/bin/cancel_bin</string>
+        <key>T27_LAGGER_ACTIVE_MODEL</key>
+        <string>qwen3:4b</string>
+        <key>T27_LAGGER_UPSTREAM_URL</key>
+        <string>http://127.0.0.1:11434/v1/chat/completions</string>
+        <key>T27_LAGGER_MAX_TOKENS</key>
+        <string>8192</string>
+        <key>T27_LAGGER_MIN_OUTPUT</key>
+        <string>4096</string>
+        <key>T27_LAGGER_SAFETY_MARGIN</key>
+        <string>256</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+        <key>Crashed</key>
+        <true/>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/playom/.t27os/t27-lagger.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/playom/.t27os/t27-lagger.log</string>
+    <key>WorkingDirectory</key>
+    <string>/Users/playom/.t27os</string>
+</dict>
+</plist>

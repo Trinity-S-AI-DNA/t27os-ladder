@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.t27.zen</string>
+  <!-- OpenAI-compatible facade over the local OpenCode service, so the free
+       Zen models are reachable from clients that are not OpenCode.
+       Loopback only, port 3132. Text only: no tool calling upstream. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/opt/node@24/bin/node</string>
+    <string>/Users/playom/.t27os/bin/opencode-zen-facade.mjs</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/playom/.opencode/bin:/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key>
+    <string>C.UTF-8</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/playom/.t27os/zen-facade.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/playom/.t27os/zen-facade.log</string>
+</dict>
+</plist>

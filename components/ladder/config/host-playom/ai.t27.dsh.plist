@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.t27.dsh</string>
+  <!-- DSH web from the offline kit (0.2.2-alpha.2), under the T27 Ladder +
+       GODMODE overlay. Loopback only, port 3080. The launcher wrapper pins
+       Node 24: under the machine default (23) dsh prints nothing and exits 0. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/playom/dsh023/node_modules/.bin/dsh</string>
+    <string>--profile</string>
+    <string>web</string>
+    <string>--patch</string>
+    <string>/Users/playom/t27kit/t27-ladder-godmode-v1.0.0/dsh/t27-godmode.patch.yml</string>
+    <string>--patch</string>
+    <string>/Users/playom/t27kit/t27-ladder-godmode-v1.0.0/dsh/opencode-free.patch.yml</string>
+    <string>--port</string>
+    <string>3080</string>
+    <string>--no-open</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/opt/node@24/bin:/Users/playom/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key>
+    <string>C.UTF-8</string>
+    <key>NODE_OPTIONS</key>
+    <string>--require /Users/playom/.t27os/lib/undici-long-headers.cjs</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/playom/.dsh/dsh-web.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/playom/.dsh/dsh-web.log</string>
+</dict>
+</plist>

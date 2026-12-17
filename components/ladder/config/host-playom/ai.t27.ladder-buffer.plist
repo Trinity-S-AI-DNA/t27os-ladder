@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.t27.ladder-buffer</string>
+  <!-- Buffering proxy in front of the single-worker ladder.
+       Clients connect here (127.0.0.1:3133); one request at a time goes to
+       the ladder on 127.0.0.1:3131. Fixes `connect ETIMEDOUT 127.0.0.1:3131`.
+       Loopback only. No key in this environment. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/opt/node@24/bin/node</string>
+    <string>/Users/playom/.t27os/bin/ladder-buffer.mjs</string>
+  </array>
+  <key>KeepAlive</key>
+  <true/>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/opt/node@24/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key>
+    <string>C.UTF-8</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/playom/.t27os/ladder-buffer.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/playom/.t27os/ladder-buffer.log</string>
+</dict>
+</plist>

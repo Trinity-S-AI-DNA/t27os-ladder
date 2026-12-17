@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>ai.t27.os-server</string>
+<key>ProgramArguments</key><array><string>/Users/playom/t27os-0.1.3-build-4472/t27os-pty</string></array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><true/>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>/Users/playom/.opencode/bin:/Users/playom/.antigravity-ide/antigravity-ide/bin:/Users/playom/.local/share/solana/install/active_release/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/</string><key>LANG</key><string>C.UTF-8</string><key>TERM</key><string>xterm-256color</string></dict>
+<key>StandardOutPath</key><string>/Users/playom/.t27os/server.log</string>
+<key>StandardErrorPath</key><string>/Users/playom/.t27os/server.log</string>
+</dict></plist>
