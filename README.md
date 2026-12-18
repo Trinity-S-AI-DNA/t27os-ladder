@@ -42,6 +42,17 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 - **Wired:** OpenCode global config (provider `reallm`, model `reallm/swift15-xxs`) and Hermes (`providers.reallm`, `key_env: REAL_LM_API_KEY`) on host `playra`; not a default, an additional selectable model
 - **Evidence:** `evidence/reallm-swift15-access-2026-12-18.md`
 
+### AI Provider Configuration
+
+- **Provider order (fallback chain):** Grok → OpenAI → GLM → DeepSeek → OpenRouter → Anthropic → NVIDIA
+- **Required env vars:** `GROK_API_KEY`, `OPENAI_API_KEY`, `GLM_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `NVIDIA_API_KEY`
+- **Additional optional vars:** `REPLICATE_API_KEY`, `FAL_KEY`
+- **Usage:** Set at minimum one AI provider key to enable AI features
+- **Config locations:** 
+  - `.env.template` and `.env.example`
+  - Railway service variables (prod) or local `.env` (dev)
+  - GitHub Secrets for w3070 deployment
+
 ### VPS Integration
 
 - **Target:** `/opt/good-time-agency/.env` (permissions 600, owner 501:staff)

@@ -152,6 +152,10 @@ impl Config {
             database_url,
             grok_api_key: std::env::var("GROK_API_KEY").unwrap_or_default(),
             glm_api_key: std::env::var("GLM_API_KEY").unwrap_or_default(),
+            deepseek_api_key: std::env::var("DEEPSEEK_API_KEY").unwrap_or_default(),
+            openrouter_api_key: std::env::var("OPENROUTER_API_KEY").unwrap_or_default(),
+            anthropic_api_key: std::env::var("ANTHROPIC_API_KEY").unwrap_or_default(),
+            nvidia_api_key: std::env::var("NVIDIA_API_KEY").unwrap_or_default(),
             s3_bucket: std::env::var("S3_BUCKET").ok(),
             s3_endpoint: std::env::var("S3_ENDPOINT").ok(),
             s3_internal_endpoint: std::env::var("S3_INTERNAL_ENDPOINT")
@@ -209,7 +213,7 @@ impl Config {
 fn disabled_capabilities_from(ai_enabled: bool, s3_enabled: bool) -> Vec<&'static str> {
     let mut off = Vec::new();
     if !ai_enabled {
-        off.push("AI sommelier (GROK_API_KEY + GLM_API_KEY both unset)");
+        off.push("AI sommelier (GROK_API_KEY + GLM_API_KEY + DEEPSEEK_API_KEY + OPENROUTER_API_KEY + ANTHROPIC_API_KEY + NVIDIA_API_KEY all unset)");
     }
     if !s3_enabled {
         off.push("S3 media uploads (S3_BUCKET / S3_ENDPOINT unset)");

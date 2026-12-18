@@ -165,23 +165,41 @@ fn build_system_prompt(persona: &str, lang_instruction: &str) -> String {
 pub struct AiClient {
     client: Client,
     grok_api_key: String,
+    openai_api_key: String,
     glm_api_key: String,
+    deepseek_api_key: String,
+    openrouter_api_key: String,
+    anthropic_api_key: String,
+    nvidia_api_key: String,
 }
 
 impl AiClient {
     #[allow(dead_code)] // Called only from main.rs (bin); lib has no user.
-    pub(crate) fn new(grok_api_key: String, glm_api_key: String) -> Self {
+    pub(crate) fn new(
+        grok_api_key: String,
+        openai_api_key: String,
+        glm_api_key: String,
+        deepseek_api_key: String,
+        openrouter_api_key: String,
+        anthropic_api_key: String,
+        nvidia_api_key: String,
+    ) -> Self {
         Self {
             client: Client::builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
                 .unwrap_or_else(|_| Client::new()),
             grok_api_key,
+            openai_api_key,
             glm_api_key,
+            deepseek_api_key,
+            openrouter_api_key,
+            anthropic_api_key,
+            nvidia_api_key,
         }
     }
 
-    /// Ask Grok (primary) with GLM fallback
+    /// Ask AI with fallback chain: Grok → GLM → DeepSeek → OpenRouter → Anthropic → NVIDIA
     pub(crate) async fn ask_grok(
         &self,
         prompt: &str,
@@ -206,7 +224,7 @@ impl AiClient {
         if !self.grok_api_key.is_empty() {
             match self.call_grok(&clean_prompt, &system).await {
                 Ok(response) => return Some(response),
-                Err(e) => warn!("Grok failed: {}, trying GLM fallback", e),
+                Err(e) => warn!("Grok failed: trying GLM fallback", e),
             }
         }
 
@@ -215,6 +233,46 @@ impl AiClient {
             match self.call_glm(&clean_prompt, &system).await {
                 Ok(response) => return Some(response),
                 Err(e) => error!("GLM also failed: {}", e),
+            }
+        }
+
+        // Fallback to DeepSeek
+        if !self.deepseek_api_key.is_empty() {
+            match self.call_deepseek(&clean_prompt, &system).await {
+                Ok(response) => return Some(response),
+                Err(e) => warn!("DeepSeek failed: trying OpenAI", e),
+            }
+        }
+
+        // Fallback to OpenAI
+        if !self.openai_api_key.is_empty() {
+            match self.call_openai(&clean_prompt, &system).await {
+                Ok(response) => return Some(response),
+                Err(e) => warn!("OpenAI failed: trying OpenRouter", e),
+            }
+        }
+
+        // Fallback to OpenRouter
+        if !self.openrouter_api_key.is_empty() {
+            match self.call_openrouter(&clean_prompt, &system).await {
+                Ok(response) => return Some(response),
+                Err(e) => warn!("OpenRouter failed: trying Anthropic", e),
+            }
+        }
+
+        // Fallback to Anthropic
+        if !self.anthropic_api_key.is_empty() {
+            match self.call_anthropic(&clean_prompt, &system).await {
+                Ok(response) => return Some(response),
+                Err(e) => warn!("Anthropic failed: trying NVIDIA", e),
+            }
+        }
+
+        // Fallback to NVIDIA
+        if !self.nvidia_api_key.is_empty() {
+            match self.call_nvidia(&clean_prompt, &system).await {
+                Ok(response) => return Some(response),
+                Err(e) => error!("NVIDIA also failed", e),
             }
         }
 
@@ -243,6 +301,33 @@ impl AiClient {
         let text = json["choices"][0]["message"]["content"]
             .as_str()
             .ok_or_else(|| anyhow::anyhow!("No content in Grok response"))?
+            .to_string();
+
+        Ok(text)
+    }
+
+    async fn call_openai(&self, prompt: &str, system: &str) -> Result<String> {
+        let body = json!({
+            "model": "gpt-4o-mini",
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": 300
+        });
+
+        let resp = self
+            .client
+            .post("https://api.openai.com/v1/chat/completions")
+            .header("Authorization", format!("Bearer {}", self.openai_api_key))
+            .json(&body)
+            .send()
+            .await?;
+
+        let json: Value = resp.json().await?;
+        let text = json["choices"][0]["message"]["content"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("No content in OpenAI response"))?
             .to_string();
 
         Ok(text)
@@ -297,6 +382,120 @@ impl AiClient {
         }
 
         Err(anyhow::anyhow!("All GLM endpoints failed"))
+    }
+}
+
+    async fn call_deepseek(&self, prompt: &str, system: &str) -> Result<String> {
+        let body = json!({
+            "model": "deepseek-coder",
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": 300
+        });
+
+        let resp = self
+            .client
+            .post("https://api.deepseek.com/v1/chat/completions")
+            .header("Authorization", format!("Bearer {}", self.deepseek_api_key))
+            .json(&body)
+            .send()
+            .await?;
+
+        let json: Value = resp.json().await?;
+        let text = json["choices"][0]["message"]["content"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("No content in DeepSeek response"))?
+            .to_string();
+
+        Ok(text)
+    }
+
+    async fn call_openrouter(&self, prompt: &str, system: &str) -> Result<String> {
+        let body = json!({
+            "model": "anthropic/claude-3-haiku",
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": 300
+        });
+
+        let resp = self
+            .client
+            .post("https://openrouter.ai/api/v1/chat/completions")
+            .header("Authorization", format!("Bearer {}", self.openrouter_api_key))
+            .header("HTTP-Referer", "https://t27os-ladder.com")
+            .header("X-Title", "T27 OS Ladder")
+            .json(&body)
+            .send()
+            .await?;
+
+        let json: Value = resp.json().await?;
+        let text = json["choices"][0]["message"]["content"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("No content in OpenRouter response"))?
+            .to_string();
+
+        Ok(text)
+    }
+
+    async fn call_anthropic(&self, prompt: &str, system: &str) -> Result<String> {
+        let body = json!({
+            "model": "claude-3-opus-20240229",
+            "max_tokens": 300,
+            "temperature": 0.7,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt}
+            ]
+        });
+
+        let resp = self
+            .client
+            .post("https://api.anthropic.com/v1/messages")
+            .header("x-api-key", self.anthropic_api_key.clone())
+            .header("anthropic-version", "2023-06-01")
+            .header("content-type", "application/json")
+            .json(&body)
+            .send()
+            .await?;
+
+        let json: Value = resp.json().await?;
+        let text = json["content"][0]["text"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("No content in Anthropic response"))?
+            .to_string();
+
+        Ok(text)
+    }
+
+    async fn call_nvidia(&self, prompt: &str, system: &str) -> Result<String> {
+        let body = json!({
+            "model": "nvidia/nemotron",
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": 300
+        });
+
+        let resp = self
+            .client
+            .post("https://ai.nvidia.com/api/v1/chat/completions")
+            .header("Authorization", format!("Bearer {}", self.nvidia_api_key))
+            .json(&body)
+            .send()
+            .await?;
+
+        let json: Value = resp.json().await?;
+        let text = json["choices"][0]["message"]["content"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("No content in NVIDIA response"))?
+            .to_string();
+
+        Ok(text)
     }
 }
 

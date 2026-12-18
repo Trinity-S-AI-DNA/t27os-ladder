@@ -416,6 +416,10 @@ async fn main() -> Result<()> {
     let ai_client = Arc::new(crate::ai::AiClient::new(
         config.grok_api_key.clone(),
         config.glm_api_key.clone(),
+        config.deepseek_api_key.clone(),
+        config.openrouter_api_key.clone(),
+        config.anthropic_api_key.clone(),
+        config.nvidia_api_key.clone(),
     ));
 
     // Debug mode: bypass token validation for testing
