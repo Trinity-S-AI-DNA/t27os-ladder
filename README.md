@@ -8,12 +8,13 @@ Canonical repository (GitHub: `gHashTag/t27os-ladder`). Pushing and merging
 require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 (GODMODE ON, GO list included).
 
-## Current Status (2026-12-14)
+## Current Status (2026-12-18)
 
 | Component | Status | Details |
 |---|---|---|
 | **Ladder Health** | ✅ Operational | `curl http://127.0.0.1:3131/health` — 4 rungs, nvidia+zai wired |
 | **Z.ai Keys** | ✅ 7/7 working | 6 new keys (ZAI_KEY_1..6) + DSH_ZAI_KEY, all HTTP 200 on `glm-4.5-flash` |
+| **RealLM (swift15-xxs)** | ✅ Verified 2026-12-18 | New additional free rung: `https://reallm.reactotron.ru/v1`, model `swift15-xxs` (204,800 in / 8,192 out), auth via `REAL_LM_API_KEY`. Wired in OpenCode + Hermes on host `playra`; ladder rung on `playom` pending owner action. Evidence: `evidence/reallm-swift15-access-2026-12-18.md` |
 | **VPS Sync** | ✅ Complete | `/opt/good-time-agency/.env` updated with 6 Z.ai keys, service ready |
 | **SSH Access** | ✅ Working | `root@130.17.9.230` port 22 confirmed, exit status 0 |
 | **Archives** | ✅ Encrypted | 4 plaintext archives encrypted with age (Argon2id, key: `age1jc7u0k5l9ppmvjgnt9z4aum6nvyhtmamyzyplcxfwswdhepkx5zq6ftnsu`), verified by SHA256, plaintext deleted |
@@ -32,6 +33,15 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 - **Ladder config:** 7 keys loaded in zai rung, `probe: ok`, `wired: true`
 - **Models tested:** `glm-4.5-flash` (all 7), `glm-4.7-flash` (keys 2, 6), `glm-5.3-flash` (via ladder auto)
 
+### RealLM Additional Model (2026-12-18)
+
+- **Endpoint:** `https://reallm.reactotron.ru/v1` (OpenAI-compatible), UI at `https://reallm.reactotron.ru`
+- **Model:** `swift15-xxs` — max input 204,800 tokens, max output 8,192 tokens (from `/v1/models`)
+- **Auth:** Bearer key held as `REAL_LM_API_KEY` (env var / secret file name only; value never committed)
+- **Verified:** `GET /v1/models` HTTP 200; `POST /v1/chat/completions` HTTP 200 (smoke prompt "ping")
+- **Wired:** OpenCode global config (provider `reallm`, model `reallm/swift15-xxs`) and Hermes (`providers.reallm`, `key_env: REAL_LM_API_KEY`) on host `playra`; not a default, an additional selectable model
+- **Evidence:** `evidence/reallm-swift15-access-2026-12-18.md`
+
 ### VPS Integration
 
 - **Target:** `/opt/good-time-agency/.env` (permissions 600, owner 501:staff)
@@ -49,6 +59,7 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 | `releases/CHAIN_SHA256SUMS` | sha256 of every live and `prev-*` binary in `~/.t27os/bin` |
 | `evidence/ladder-smoke-2026-11-22.txt` | The swap-by-swap smoke evidence behind the ledger |
 | `evidence/zai-keys-audit-2026-12-13.md` | **NEW**: Independent audit of 7 Z.ai keys with HTTP 200 evidence |
+| `evidence/reallm-swift15-access-2026-12-18.md` | **NEW**: RealLM `swift15-xxs` access verification (HTTP 200 evidence, wiring map) |
 | `evidence/vps-sync-2026-12-13.log` | **NEW**: SSH and VPS .env update log |
 | `docs/CONSOLIDATION.md` | Provenance map: what came from where, how, and what stayed home |
 | `components/ladder-build-2026-12-13/` | The 2026-12-13 local build (M5 evidence, b1 RTL/specs, hardware photos, SETUP_GUIDE), folded in from the duplicate `t27-ladder`/`t27-local-build` repos |
