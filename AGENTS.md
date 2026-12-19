@@ -8,6 +8,8 @@
 - **Secrets to VPS only encrypted.** Move secrets to the server only via `age`/`sops`, permissions `chmod 600`, outside repositories. Do not print or log secret values. Source of truth — Keychain or password manager.
 - **Disk hygiene.** Do not start builds with less than 10 GiB free. Heavy builds and panels go to VPS. Before deleting anything ≥ 1 GiB, ask the owner and verify SHA-256 of local and remote copies match.
 - **Model order:** NVIDIA → OpenCode Zen (free) → RealLM. RealLM calls go through OpenTrace `http://localhost:4000/v1` with header `X-Trace-Agent: <agent name>`; NVIDIA and Zen are called directly, but their events are written to the OpenTrace trace DB with `provider`, `model`, `status`, `latency_ms` and `agent_name`.
+- **Watchdog:** `servers/ladder_watchdog.py` runs on port 3135 with `KeepAlive`. Monitors agent heartbeats, disk space (10 GiB threshold), circuit breakers per provider, and escalates to Telegram on failed recovery. Specs in `specs/ladder/*.t27` with 60 tests.
+- **Response cache:** SHA256(model + messages + temperature + max_tokens), TTL 1 hour, max 10000 entries LRU. Bypassed when temperature > 0 or stream=true.
 - **Before deleting a checkout:** `git status` must be clean and `git log origin/HEAD..HEAD` must be empty (everything pushed).
 - **w3070 under repair and excluded.** No work on w3070 without explicit owner confirmation.
 - **VPS quota:** `~/agent-files/` capped at 100 GiB; archives older than 30 days are subject to cleanup.
