@@ -22,8 +22,8 @@
 import crypto from 'node:crypto'
 import http from 'node:http'
 import https from 'node:https'
-import { execFile } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
+import { execFile, execFileSync } from 'node:child_process'
+import fs, { appendFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -32,9 +32,14 @@ const LISTEN_PORT = Number(process.env.REALLM_HEAD_PORT || 3133)
 const FALLBACK_HOST = '127.0.0.1'
 const FALLBACK_PORT = Number(process.env.REALLM_FALLBACK_PORT || 3134)
 
-// Provider chain. NVIDIA and Zen are called directly (OpenTrace cannot strip
-// route prefixes in the released npm binary, so routing through it doubles the
-// path). RealLM goes through OpenTrace :4000 for tracing.
+// Provider chain. NVIDIA and Zen are called directly: the OpenTrace proxy
+// routes /v1/nvidia and /v1/zen return 404 (measured 2026-12-20, config.toml
+// route prefixes are not applied by the released binary). Visibility in the
+// dashboard (:8080) comes from sendTraceEvent rows written by this head for
+// every attempt and every fallback outcome, with the client's x-trace-agent.
+// RealLM goes through the proxy :4000 (bare /v1 -> reallm.reactotron.ru) as
+// before; if the proxy is down that rung is skipped and the chain falls
+// through to the buffer (:3134 -> :3131).
 const NVIDIA_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
 const ZEN_URL = 'https://opencode.ai/zen/v1/chat/completions'
 const REALLM_URL = 'http://127.0.0.1:4000/v1/chat/completions'
@@ -58,6 +63,9 @@ const JSON_HEADER_MS = Number(process.env.REALLM_JSON_TIMEOUT_MS || 240000)
 const BREAKER_FAILS = Number(process.env.REALLM_BREAKER_FAILS || 2)
 const BREAKER_COOLDOWN_MS = Number(process.env.REALLM_BREAKER_COOLDOWN_MS || 60000)
 const FALLBACK_TIMEOUT_MS = Number(process.env.FALLBACK_TIMEOUT_MS || 3600000)
+// Exponential backoff for 429 retries (matches opencode-free.patch.yml policy).
+const RETRY_BASE_MS = Number(process.env.RETRY_BASE_MS || 2000)
+const RETRY_CAP_MS = Number(process.env.RETRY_CAP_MS || 30000)
 const LOG = join(homedir(), '.t27os', 'ladder-reallm.log')
 
 // Response cache (DSH cache layer before RealLM).
@@ -129,22 +137,26 @@ function readKey(account) {
     slot.at = now
     return slot.value
   }
-  // 2) macOS Keychain (works in user session)
+  // 2) macOS Keychain (works in user session and in gui/501 LaunchAgents)
   try {
     const out = execFileSync('/usr/bin/security',
       ['find-generic-password', '-s', KEY_SERVICE, '-a', account, '-w'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
     const v = out.trim()
     slot.value = v || null
     slot.at = now
     return slot.value
-  } catch {
-    // Keychain not available in launchd context; fall through to file
+  } catch (e) {
+    // Log the real reason once per minute per account (never the value).
+    const why = ((e && (e.message || String(e))) || 'unknown').split('\n').join(' | ')
+    if (!slot.lastErrAt || now - slot.lastErrAt > 60000) {
+      slot.lastErrAt = now
+      log(`keychain read failed for account=${account}: ${why.slice(0, 200)}; trying key file`)
+    }
   }
   // 3) Key file with mode 600 (file with key only, no .env)
   try {
     const keyFile = join(homedir(), '.t27os', 'keys', `${account}.key`)
-    const fs = require('fs')
     const v = fs.readFileSync(keyFile, 'utf8').trim()
     if (v) {
       slot.value = v
@@ -162,7 +174,7 @@ function readKey(account) {
 const fallbackAgent = new http.Agent({ keepAlive: true, maxSockets: 64, maxFreeSockets: 16 })
 
 // forwardToFallback — вызов ladder-buffer → ladder-native через отдельную очередь
-async function forwardToFallback(req, res, body) {
+async function forwardToFallback(req, res, body, clientModel) {
   stats.fallbacks++
   const headers = { ...req.headers, host: `${FALLBACK_HOST}:${FALLBACK_PORT}` }
   if (body && body.length) headers['content-length'] = String(body.length)
@@ -211,6 +223,8 @@ async function forwardToFallback(req, res, body) {
       // Success
       if (result.status === 200) {
         log(`ladder-buffer OK on attempt ${attempt}/${maxRetries}`)
+        sendTraceEvent('buffer', clientModel || '(unknown)', 200, Date.now() - attemptStart,
+          req.headers['x-trace-agent'] || 'DSH')
         return
       }
 
@@ -218,12 +232,16 @@ async function forwardToFallback(req, res, body) {
       if (result.status === 429 && attempt < maxRetries) {
         const backoffMs = Math.min(RETRY_BASE_MS * Math.pow(2, attempt - 1), RETRY_CAP_MS)
         log(`ladder-buffer 429 queue_overflow attempt ${attempt}/${maxRetries}, backoff ${backoffMs}ms`)
+        sendTraceEvent('buffer', clientModel || '(unknown)', 429, Date.now() - attemptStart,
+          req.headers['x-trace-agent'] || 'DSH')
         await new Promise(resolve => setTimeout(resolve, backoffMs))
         continue
       }
 
       // Other error — stop retrying
       log(`ladder-buffer status ${result.status} on attempt ${attempt}/${maxRetries}, giving up`)
+      sendTraceEvent('buffer', clientModel || '(unknown)', result.status, Date.now() - attemptStart,
+        req.headers['x-trace-agent'] || 'DSH')
       return
     } finally {
       releaseLadderNativeSlot()
@@ -288,8 +306,9 @@ function tryProvider(name, url, headers, body, timeoutMs, resWritable, requested
         'content-type': 'application/json',
         'content-length': String(body.length),
         'accept-encoding': 'identity',
-        // OpenTrace consumes this header (never forwarded upstream).
-        'x-trace-agent': 'DSH',
+        // OpenTrace consumes this header (never forwarded upstream). Keep the
+        // client's agent name when it sends one (e.g. opencode), else DSH.
+        ...(headers['x-trace-agent'] ? {} : { 'x-trace-agent': 'DSH' }),
       },
     }, (upRes) => {
       const status = upRes.statusCode || 0
@@ -509,7 +528,7 @@ async function handleChat(req, res, rawBody) {
     if (inFlight >= CONCURRENCY) {
       stats.busySkips++
       log(`head busy (${inFlight}/${CONCURRENCY}); fallback`)
-      return forwardToFallback(req, res, rawBody)
+      return forwardToFallback(req, res, rawBody, clientModel)
     }
 
     if (step.keyAccount) {
@@ -587,7 +606,7 @@ async function handleChat(req, res, rawBody) {
     stats.refused++
     inFlight--
     log(`head=all refused; fallback to buffer clientModel=${clientModel}`)
-    forwardToFallback(req, res, rawBody)
+    forwardToFallback(req, res, rawBody, clientModel)
   }
 }
 
