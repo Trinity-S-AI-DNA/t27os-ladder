@@ -84,3 +84,45 @@ Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
 1. Encrypt or delete these archives: `t27-vault-keys-2026-12-13-v3.tar.gz`, `t27-vault-keys-2026-12-13-complete.tar.gz`, `t27-vault-keys-2026-12-13-vps-final.tar.gz`, `t27-vault-keys-2026-12-13-complete-v2.tar.gz`
 2. Consider rotating `TELEGRAM_BOT_TOKEN` and `BOT_TOKEN_12` (both expired as of 2026-12-14)
 3. Consider reissuing NVIDIA API key from existing open archive 2026-12-12
+
+## Addendum 2026-12-19 -- RealLM (swift15-xxs) live as head rung on playom
+
+- Owner action executed on host `playom` (Gaia-MacBook-Air.local): the
+  owner-provided RealLM access (`https://reallm.reactotron.ru/v1`, model
+  `swift15-xxs`) is live in front of the ladder as a loopback head proxy on
+  `127.0.0.1:3133` (`ai.t27.ladder-reallm`, `~/.t27os/bin/ladder-reallm.mjs`).
+  `ladder-buffer` moved to `127.0.0.1:3134` -> `ladder-native:3131`.
+- `ladder-native` untouched: same PID 789, same SHA256
+  `d6e90ddbe6e2b5ed11360c8c00e37696d5ebaa436c48c273660598b461f915f9`
+  (`t27os-ladder-8mib-timeouts`). A new rung cannot be compiled into the
+  binary without a t27 repo rebuild, hence the head proxy.
+- Key stored in macOS Keychain `ai.t27.os/reallm` (value never written to a
+  file or log); UI password not stored. Backups of the two plists and buffer
+  script: `~/.t27os/backups/2026-12-19-reallm-head/`.
+- Measured 2026-12-19 05:22–05:29 UTC: head `/health` 200 `keyPresent:true`;
+  live DSH streams `head=reallm status=200` (e.g. 195,534 B body ttfb 35.76 s
+  total 69.45 s; 193,236 B body ttfb 6.47 s total 11.18 s); forced-fallback
+  test returned 200 from `glm-4.5-flash`; `ladder-buffer` queueDepth 0
+  (`inFlight:false`) after the cutover (was 8–9 before).
+- Deadline was raised after one 193 KiB request timed out at 49.8 s with the
+  initial 15 s + 0.18 s/KiB rule; now 15 s + 0.35 s/KiB (cap 240 s). This is a
+  measurement-based estimate.
+- Evidence and rollback steps: `evidence/ladder-reallm-head-2026-12-19.md`.
+
+#### Chain update (same day): NVIDIA → OpenCode Zen → RealLM via OpenTrace
+
+The head proxy `components/ladder/config/ladder-reallm-head.mjs` now walks three
+providers in order, every call proxied through OpenTrace `http://127.0.0.1:4000/v1`:
+
+1. NVIDIA `https://integrate.api.nvidia.com/v1/chat/completions` (Keychain `ai.t27.os/nvidia`)
+2. OpenCode Zen `http://127.0.0.1:3132/v1/chat/completions` (local facade)
+3. RealLM `https://reallm.reactotron.ru/v1/chat/completions` (Keychain `ai.t27.os/reallm`)
+
+OpenTrace routes `/v1/nvidia/*` → NVIDIA, `/v1/zen/*` → Zen, default → RealLM.
+Agents set `X-Trace-Agent` (`OpenCode`, `DSH`) so calls are named in the
+OpenTrace UI (`http://localhost:8080`). Request bodies are redacted in the
+trace DB (`redact_fields = ["messages"]`).
+
+Fallback on total refusal: `ladder-buffer:3134 -> ladder-native:3131`, circuit
+breaker 60 s after 2 consecutive refusals, concurrency cap 4 in-flight RealLM
+calls. `ladder-native` binary untouched.

@@ -383,7 +383,6 @@ impl AiClient {
 
         Err(anyhow::anyhow!("All GLM endpoints failed"))
     }
-}
 
     async fn call_deepseek(&self, prompt: &str, system: &str) -> Result<String> {
         let body = json!({
@@ -625,3 +624,6 @@ mod tests {
         assert!(prompt.contains("Don't repeat common facts, be surprising!"));
     }
 }
+
+#[cfg(test)]
+mod ai_test;

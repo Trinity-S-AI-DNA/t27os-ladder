@@ -14,7 +14,7 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 |---|---|---|
 | **Ladder Health** | ✅ Operational | `curl http://127.0.0.1:3131/health` — 4 rungs, nvidia+zai wired |
 | **Z.ai Keys** | ✅ 7/7 working | 6 new keys (ZAI_KEY_1..6) + DSH_ZAI_KEY, all HTTP 200 on `glm-4.5-flash` |
-| **RealLM (swift15-xxs)** | ✅ Verified 2026-12-18 | New additional free rung: `https://reallm.reactotron.ru/v1`, model `swift15-xxs` (204,800 in / 8,192 out), auth via `REAL_LM_API_KEY`. Wired in OpenCode + Hermes on host `playra`; ladder rung on `playom` pending owner action. Evidence: `evidence/reallm-swift15-access-2026-12-18.md` |
+| **RealLM head chain** | ✅ Live (2026-12-19) | Owner-hosted free rung `https://reallm.reactotron.ru/v1` (model `swift15-xxs`, 204,800 in / 8,192 out) as first head on `127.0.0.1:3133` via `components/ladder/config/ladder-reallm-head.mjs`. Chain: NVIDIA → OpenCode Zen → RealLM, every call proxied through OpenTrace `:4000/v1` (agents identified by `X-Trace-Agent`); fallback `ladder-buffer:3134 -> ladder-native:3131`. `ladder-native` untouched (same PID 789, SHA256 `d6e90ddb...`). Key in Keychain `ai.t27.os/reallm` (value never in a file or log). Evidence: `evidence/reallm-swift15-access-2026-12-18.md`, `evidence/ladder-reallm-head-2026-12-19.md` |
 | **VPS Sync** | ✅ Complete | `/opt/good-time-agency/.env` updated with 6 Z.ai keys, service ready |
 | **SSH Access** | ✅ Working | `root@130.17.9.230` port 22 confirmed, exit status 0 |
 | **Archives** | ✅ Encrypted | 4 plaintext archives encrypted with age (Argon2id, key: `age1jc7u0k5l9ppmvjgnt9z4aum6nvyhtmamyzyplcxfwswdhepkx5zq6ftnsu`), verified by SHA256, plaintext deleted |
@@ -42,9 +42,23 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 - **Wired:** OpenCode global config (provider `reallm`, model `reallm/swift15-xxs`) and Hermes (`providers.reallm`, `key_env: REAL_LM_API_KEY`) on host `playra`; not a default, an additional selectable model
 - **Evidence:** `evidence/reallm-swift15-access-2026-12-18.md`
 
+#### RealLM head chain — ordered provider chain via OpenTrace (2026-12-19)
+
+`components/ladder/config/ladder-reallm-head.mjs` — loopback head proxy on `127.0.0.1:3133` that walks providers in order:
+
+1. **NVIDIA** `https://integrate.api.nvidia.com/v1/chat/completions` (key `ai.t27.os/nvidia`, Keychain)
+2. **OpenCode Zen** `http://127.0.0.1:3132/v1/chat/completions` (local facade, free models)
+3. **RealLM** `https://reallm.reactotron.ru/v1/chat/completions` (key `ai.t27.os/reallm`, Keychain)
+
+All three are reached **through OpenTrace** on `http://127.0.0.1:4000/v1` (routes: `/v1/nvidia/*`, `/v1/zen/*`, default → reallm). OpenTrace records every call to `~/.trace/trace.db` (bodies redacted via `redact_fields = ["messages"]`) and exposes `http://localhost:8080` UI. Agents identify themselves with the `X-Trace-Agent` header (OpenCode and DSH already set it).
+
+When all three refuse, the untouched request falls back to `ladder-buffer:3134 -> ladder-native:3131`. Circuit breaker opens for 60 s after 2 consecutive refusals; concurrency cap 4 in-flight RealLM calls.
+
+**Head:** `ai.t27.ladder-reallm` (launchd, `KeepAlive: true`), log `~/.t27os/ladder-reallm.log`. Rollback: `launchctl bootout .../ai.t27.ladder-reallm`, restore `ai.t27.ladder-buffer.plist` from `~/.t27os/backups/2026-12-19-reallm-head/`, bootstrap `ai.t27.ladder-buffer` back on `:3133`.
+
 ### AI Provider Configuration
 
-- **Provider order (fallback chain):** Grok → OpenAI → GLM → DeepSeek → OpenRouter → Anthropic → NVIDIA
+- **Provider order (fallback chain):** Grok → GLM → DeepSeek → OpenAI → OpenRouter → Anthropic → NVIDIA
 - **Required env vars:** `GROK_API_KEY`, `OPENAI_API_KEY`, `GLM_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `NVIDIA_API_KEY`
 - **Additional optional vars:** `REPLICATE_API_KEY`, `FAL_KEY`
 - **Usage:** Set at minimum one AI provider key to enable AI features
@@ -71,6 +85,7 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 | `evidence/ladder-smoke-2026-11-22.txt` | The swap-by-swap smoke evidence behind the ledger |
 | `evidence/zai-keys-audit-2026-12-13.md` | **NEW**: Independent audit of 7 Z.ai keys with HTTP 200 evidence |
 | `evidence/reallm-swift15-access-2026-12-18.md` | **NEW**: RealLM `swift15-xxs` access verification (HTTP 200 evidence, wiring map) |
+| `evidence/ladder-reallm-head-2026-12-19.md` | **NEW**: RealLM live as ladder head rung on `playom` (`:3133` head proxy, fallback `:3134` buffer -> `:3131` native) |
 | `evidence/vps-sync-2026-12-13.log` | **NEW**: SSH and VPS .env update log |
 | `docs/CONSOLIDATION.md` | Provenance map: what came from where, how, and what stayed home |
 | `components/ladder-build-2026-12-13/` | The 2026-12-13 local build (M5 evidence, b1 RTL/specs, hardware photos, SETUP_GUIDE), folded in from the duplicate `t27-ladder`/`t27-local-build` repos |
