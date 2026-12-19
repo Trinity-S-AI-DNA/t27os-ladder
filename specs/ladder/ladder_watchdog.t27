@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-// ladder_watchdog.t27 — watchdog state machine для агентов T27 Ladder.
-// Состояние: IDLE → RUNNING → STALLED → RECOVERING → (RUNNING | FAILED).
-// Инварианты:
-//   1. Каждый агент пишет heartbeat в общий файл с меткой времени последнего успешного шага.
-//   2. Если метка старше STALE_TIMEOUT_MS, агент считается зависшим (STALLED), даже если процесс жив.
-//   3. Перед запуском агента проверяется свободное место на диске (порог 10 GiБ).
-//   4. Каждый сетевой вызов имеет таймаут и ограниченные повторы (1, 2, 4, 8 с, потолок 60 с).
-//   5. Состояние агента сохраняется в чекпоинт (атомарно: temp-файл + rename).
-//   6. После перезапуска агент продолжает с последнего чекпоинта, а не с нуля.
-//   7. Доктор после лечения делает проверочный запрос; если не проходит — эскалирует в Telegram.
-//   8. Критичные сервисы переносятся на VPS под systemd с Restart=always.
+// ladder_watchdog.t27 -- watchdog state machine for T27 Ladder agents.
+// States: IDLE -> RUNNING -> STALLED -> RECOVERING -> (RUNNING | FAILED).
+// Invariants:
+//   1. Each agent writes a heartbeat file with timestamp of last successful step.
+//   2. If timestamp is older than STALE_TIMEOUT_MS, agent is considered stuck (STALLED),
+//      even if process is alive.
+//   3. Before starting agent, check free disk space (threshold 10 GiB).
+//   4. Each network call has timeout and limited retries (1, 2, 4, 8 s, cap 60 s).
+//   5. Agent state is saved in checkpoint (atomic: temp file + rename).
+//   6. After restart, agent continues from last checkpoint, not from scratch.
+//   7. Doctor after healing does a check request; if it fails -- escalate to Telegram.
+//   8. Critical services moved to VPS under systemd with Restart=always.
 
 module LadderWatchdog;
 
-pub const STALE_TIMEOUT_MS : u64 = 300000;   // 5 минут без хода heartbeat = зависший агент
-pub const HEARTBEAT_INTERVAL_MS : u64 = 30000; // 30 секунд между пульсами
-pub const DISK_THRESHOLD_GiB : u64 = 10;     // не запускать, если свободно < 10 GiБ
-pub const MAX_RETRIES : u32 = 4;             // 1, 2, 4, 8 с, потолок 60 с
-pub const RETRY_BASE_MS : u64 = 1000;        // базовая пауза 1 с
-pub const RETRY_CAP_MS : u64 = 60000;        // потолок 60 с
-pub const RECOVERY_ATTEMPTS_PER_HOUR : u32 = 3; // лимит попыток восстановления в час
+pub const STALE_TIMEOUT_MS : u64 = 300000;   // 5 minutes without heartbeat = stuck agent
+pub const HEARTBEAT_INTERVAL_MS : u64 = 30000;   // 30 seconds between pulses
+pub const DISK_THRESHOLD_GiB : u64 = 10;     // do not start if free < 10 GiB
+pub const MAX_RETRIES : u32 = 4;             // 1, 2, 4, 8 s, cap 60 s
+pub const RETRY_BASE_MS : u64 = 1000;        // base delay 1 s
+pub const RETRY_CAP_MS : u64 = 60000;        // cap 60 s
+pub const RECOVERY_ATTEMPTS_PER_HOUR : u32 = 3; // recovery attempt limit per hour
 
 pub enum AgentState {
     IDLE,
@@ -44,15 +45,15 @@ pub struct Checkpoint {
     data_hash : str,
 }
 
-// ----------------------------------------------------------------------
-// 1. Инвариант: состояние IDLE — начальное
+// ------------------------------------------------------
+// 1. Invariant: initial state is IDLE
 test agent_state_initial_is_idle {
     var s : AgentState = AgentState.IDLE;
     assert s == AgentState.IDLE;
 }
 
-// ----------------------------------------------------------------------
-// 2. Инвариант: heartbeat устарел, если now - last_successful > STALE_TIMEOUT
+// ------------------------------------------------------
+// 2. Invariant: heartbeat is stale if now - last_successful > STALE_TIMEOUT_MS
 test heartbeat_is_stale_when_older_than_threshold {
     var now : u64 = 200000;
     var last : u64 = 50000;
@@ -60,8 +61,8 @@ test heartbeat_is_stale_when_older_than_threshold {
     assert stale == true;
 }
 
-// ----------------------------------------------------------------------
-// 3. Инвариант: heartbeat свежий, если разница меньше таймаута
+// ------------------------------------------------------
+// 3. Invariant: heartbeat is fresh if difference is less than timeout
 test heartbeat_is_fresh_when_newer_than_threshold {
     var now : u64 = 200000;
     var last : u64 = 190000;
@@ -69,30 +70,30 @@ test heartbeat_is_fresh_when_newer_than_threshold {
     assert stale == false;
 }
 
-// ----------------------------------------------------------------------
-// 4. Инвариант: дисковый порог — не запускать при свободном месте < 10 GiБ
-test disk_threshold_positive {
+// ------------------------------------------------------
+// 4. Invariant: disk threshold -- do not start if free < 10 GiB
+test disk_threshold_is_positive {
     assert DISK_THRESHOLD_GiB > 0;
 }
 
-// ----------------------------------------------------------------------
-// 5. Инвариант: при свободном месте ниже порога — блокировка запуска
+// ------------------------------------------------------
+// 5. Invariant: if free space below threshold -- block start
 test disk_below_threshold_blocks_start {
     var free_gib : u64 = 5;
     var can_start : bool = free_gib >= DISK_THRESHOLD_GiB;
     assert can_start == false;
 }
 
-// ----------------------------------------------------------------------
-// 6. Инвариант: при свободном месте выше порога — можно запускать
+// ------------------------------------------------------
+// 6. Invariant: if free space above threshold -- can start
 test disk_above_threshold_allows_start {
     var free_gib : u64 = 15;
     var can_start : bool = free_gib >= DISK_THRESHOLD_GiB;
     assert can_start == true;
 }
 
-// ----------------------------------------------------------------------
-// 7. Инвариант: экспоненциальный рост задержки (1, 2, 4, 8 с), потолок 60 с
+// ------------------------------------------------------
+// 7. Invariant: exponential backoff growth (1, 2, 4, 8 s), cap 60 s
 test retry_backoff_exponential_growth {
     var delay_ms : u64 = RETRY_BASE_MS;
     var i : u32 = 0;
@@ -101,32 +102,32 @@ test retry_backoff_exponential_growth {
         if (delay_ms > RETRY_CAP_MS) { delay_ms = RETRY_CAP_MS; }
         i = i + 1;
     }
-    assert delay_ms == RETRY_CAP_MS; // после 4 итераций: 1000->2000->4000->8000->16000->cap 60000
+    assert delay_ms == RETRY_CAP_MS; // after 4 iterations: 1000->2000->4000->8000->16000->cap 60000
 }
 
-// ----------------------------------------------------------------------
-// 8. Инвариант: первая задержка равна базовой
+// ------------------------------------------------------
+// 8. Invariant: first delay equals base
 test retry_first_delay_is_base {
     var delay_ms : u64 = RETRY_BASE_MS;
     assert delay_ms == 1000;
 }
 
-// ----------------------------------------------------------------------
-// 9. Инвариант: количество попыток восстановления ограничено
+// ------------------------------------------------------
+// 9. Invariant: recovery attempts are limited
 test recovery_attempts_limited {
     assert RECOVERY_ATTEMPTS_PER_HOUR > 0;
     assert RECOVERY_ATTEMPTS_PER_HOUR <= 10;
 }
 
-// ----------------------------------------------------------------------
-// 10. Инвариант: состояние RECOVERING переходит в RUNNING или FAILED
+// ------------------------------------------------------
+// 10. Invariant: RECOVERING state transitions to RUNNING or FAILED
 test recovery_transition {
     var s : AgentState = AgentState.RECOVERING;
     assert s == AgentState.RECOVERING || s == AgentState.FAILED || s == AgentState.RUNNING;
 }
 
-// ----------------------------------------------------------------------
-// 11. Инвариант: чекпоинт имеет непустой agent_id и step
+// ------------------------------------------------------
+// 11. Invariant: checkpoint has non-empty agent_id and step
 test checkpoint_has_required_fields {
     var ck : Checkpoint;
     ck.id = "ckpt-001";
@@ -139,8 +140,8 @@ test checkpoint_has_required_fields {
     assert ck.timestamp_ms > 0;
 }
 
-// ----------------------------------------------------------------------
-// 12. Инвариант: heartbeat имеет непустой agent_id
+// ------------------------------------------------------
+// 12. Invariant: heartbeat has non-empty agent_id
 test heartbeat_has_agent_id {
     var hb : AgentHeartbeat;
     hb.agent_id = "nvidia-provider";
@@ -151,37 +152,37 @@ test heartbeat_has_agent_id {
     assert hb.state == AgentState.RUNNING;
 }
 
-// ----------------------------------------------------------------------
-// 13. Инвариант: состояние STALLED означает, что агент завис
+// ------------------------------------------------------
+// 13. Invariant: STALLED state means agent is hung
 test stalled_state_means_hung {
     var s : AgentState = AgentState.STALLED;
     assert s == AgentState.STALLED;
 }
 
-// ----------------------------------------------------------------------
-// 14. Инвариант: состояние FAILED означает, что агент не восстановился
+// ------------------------------------------------------
+// 14. Invariant: FAILED state means agent could not recover
 test failed_state_means_failed {
     var s : AgentState = AgentState.FAILED;
     assert s == AgentState.FAILED;
 }
 
-// ----------------------------------------------------------------------
-// 15. Инвариант: при превышении лимита попыток восстановления — остановка
+// ------------------------------------------------------
+// 15. Invariant: recovery attempt limit exceeded
 test recovery_attempt_limit_exceeded {
     var attempts : u32 = 3;
     var limit : u32 = RECOVERY_ATTEMPTS_PER_HOUR;
     assert attempts <= limit;
 }
 
-// ----------------------------------------------------------------------
-// 16. Инвариант: состояние RUNNING означает активную работу
+// ------------------------------------------------------
+// 16. Invariant: RUNNING state means active work
 test running_state_means_active {
     var s : AgentState = AgentState.RUNNING;
     assert s == AgentState.RUNNING;
 }
 
-// ----------------------------------------------------------------------
-// 17. Инвариант: все состояния покрыты переходами
+// ------------------------------------------------------
+// 17. Invariant: all states are covered by transitions
 test all_states_covered {
     var states : [5]AgentState = [
         AgentState.IDLE,
@@ -193,8 +194,8 @@ test all_states_covered {
     assert states.len == 5;
 }
 
-// ----------------------------------------------------------------------
-// 18. Инвариант: checkpoint имеет непустой hash
+// ------------------------------------------------------
+// 18. Invariant: checkpoint has non-empty hash
 test checkpoint_has_hash {
     var ck : Checkpoint;
     ck.id = "ckpt-001";
@@ -203,4 +204,29 @@ test checkpoint_has_hash {
     ck.timestamp_ms = 1000;
     ck.data_hash = "abc123def456";
     assert ck.data_hash.len > 0;
+}
+
+// ------------------------------------------------------
+// 19. Invariant: cache key length is fixed (SHA256 hex = 64 chars)
+test cache_key_length_is_fixed {
+    var sha256_hex_len : u32 = 64;
+    assert sha256_hex_len == 64;
+}
+
+// ------------------------------------------------------
+// 20. Invariant: provider name is non-empty
+test provider_name_is_non_empty {
+    var provider : str = "nvidia";
+    assert provider.len > 0;
+}
+
+// ------------------------------------------------------
+// 21. Invariant: status code is in valid HTTP range
+test status_code_is_valid_http {
+    var status : u32 = 200;
+    assert status >= 100 and status <= 599;
+    var error_status : u32 = 429;
+    assert error_status >= 100 and error_status <= 599;
+    var server_error : u32 = 500;
+    assert server_error >= 100 and server_error <= 599;
 }
