@@ -90,7 +90,7 @@ Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
 - Owner action executed on host `playom` (Gaia-MacBook-Air.local): the
   owner-provided RealLM access (`https://reallm.reactotron.ru/v1`, model
   `swift15-xxs`) is live in front of the ladder as a loopback head proxy on
-  `127.0.0.1:3133` (`ai.t27.ladder-reallm`, `~/.t27os/bin/ladder-reallm.mjs`).
+  `127.0.0.1:3133` (`ai.t27.ladder-reallm`, `servers/ladder_reallm_head.py`).
   `ladder-buffer` moved to `127.0.0.1:3134` -> `ladder-native:3131`.
 - `ladder-native` untouched: same PID 789, same SHA256
   `d6e90ddbe6e2b5ed11360c8c00e37696d5ebaa436c48c273660598b461f915f9`
@@ -111,16 +111,20 @@ Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
 
 #### Chain update (same day): NVIDIA → OpenCode Zen → RealLM
 
-The head proxy `components/ladder/config/ladder-reallm-head.mjs` now walks three
+The head proxy `servers/ladder_reallm_head.py` now walks three
 providers in order:
 
 1. **NVIDIA** `https://integrate.api.nvidia.com/v1/chat/completions` — called
    directly (Keychain `ai.t27.os/nvidia`). Model substituted to
    `nvidia/nemotron-3.5-super-vl-120b-a12b` on first attempt. Verified: 200.
 2. **OpenCode Zen** `https://opencode.ai/zen/v1/chat/completions` — called
-   directly (not local Ollama). Model substituted to `deepseek-v4.1-flash-free`
-   on first attempt. Returns 429 (free tier rate limit); circuit breaker disables
-   for 60 s after 2 consecutive refusals.
+   directly (not local Ollama). All free models tried in order:
+   `deepseek-v4.1-flash-free`, `flint-v1.1-free`, `mimo-v2.6-flash-free`,
+   `nemotron-3.5-super-vl-free`, `nemotron-3.5-lightning-free`,
+   `muse-ember-1.1-free`, `big-pickle`, `hy4-flash-free`,
+   `subq-savant-1.4-free`, `jev-1.13-free`. Returns 429 (free tier rate limit);
+   circuit breaker disables provider for 60 s after 2 consecutive refusals.
+   Retry-After header honored when present.
 3. **RealLM** `https://reallm.reactotron.ru/v1/chat/completions` — called through
    OpenTrace `http://127.0.0.1:4000/v1` for tracing (Keychain `ai.t27.os/reallm`).
    Model substituted to `swift15-xxs`. Verified: 200, but slow (ttfb 4–70 s).
@@ -130,12 +134,45 @@ are called directly, not through OpenTrace. Only RealLM calls appear in OpenTrac
 UI (`http://localhost:8080`) with `provider=reallm`. To see NVIDIA/Zen in OpenTrace,
 route stripping must be added to OpenTrace or calls must be reported via its API.
 
+**DSH Response Cache (before RealLM):**
+- Key = SHA256(model + JSON(messages) + temperature + max_tokens)
+- Bypass when temperature > 0 (non-deterministic) or stream=true
+- TTL = CACHE_TTL_MS (default 1 hour = 3600000 ms)
+- Max size = CACHE_MAX_SIZE (default 10000), LRU eviction on overflow
+- Cache hit returns immediately without calling any provider
+
 **Model substitution:** the client's model (`auto`, `swift15-xxs`, or any) is
 replaced with the provider's correct model before the first attempt — no step
 receives `auto` or `swift15-xxs`.
 
 **Circuit breaker:** per-provider, 2 consecutive 404s disable the provider for
-60 s. Breaker state is visible in `/health`.
+60 s. Breaker state is visible in `/health`. 429 responses are skipped immediately
+without waiting for Retry-After (too long), but Retry-After header is logged.
 
 Fallback on total refusal: `ladder-buffer:3134 -> ladder-native:3131`,
 concurrency cap 4 in-flight calls. `ladder-native` binary untouched.
+
+## Addendum 2026-12-20 — DSH Response Cache + OpenTrace API tracing
+
+- **Response cache added** (`ladder_cache.t27` spec + Python implementation):
+  key = SHA256(model + messages + temperature + max_tokens), TTL = 1 hour,
+  max size = 10000 entries with LRU eviction. Cache bypassed for
+  temperature > 0 or stream=true. Cache hits skip all provider calls and
+  return immediately — eliminates repeated RealLM calls for identical prompts.
+- **OpenTrace API tracing** (`specs/ladder/ladder_chain.t27` spec +
+  Python implementation): every provider call (NVIDIA, Zen, RealLM) is
+  recorded as an event in OpenTrace SQLite database via direct SQLite write
+  to `~/.trace/trace.db`. Fields recorded: provider, model, status,
+  latency_ms, agent_name (from X-Trace-Agent header). Request/response bodies
+  are NOT stored — redact_fields=["messages"] in OpenTrace config prevents
+  body storage.
+- **OpenTrace HTTP API:** `POST http://127.0.0.1:4000/v1/chat/completions`
+  used for tracing events. Direct SQLite write to trace.db used as fallback
+  when OpenTrace HTTP API is unavailable.
+- **NVIDIA_API_KEY in plist:** `ai.t27.ladder-reallm.plist` now includes
+  `NVIDIA_API_KEY` environment variable read from Keychain
+  `ai.t27.os/nvidia` at service start.
+- **Cache eviction test:** verified with Python unit tests — cache hit returns
+  cached response without provider call; cache miss proceeds through chain;
+  expired entries (TTL exceeded) are evicted; cache size capped at
+  MAX_CACHE_SIZE with LRU eviction.

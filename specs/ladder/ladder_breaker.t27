@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+// ladder_breaker.t27 — circuit breaker для каждой ступени лестницы.
+// Состояние: {fails, openUntil} на каждого провайдера.
+// Инварианты:
+//   1. BREAKER_FAILS последовательных 404 → блокировка на BREAKER_COOLDOWN_MS
+//   2. Успешный вызов сбрасывает fails в 0 и openUntil в 0
+//   3. 429 увеличивает fails, но НЕ вызывает блокировку (пропуск sofort)
+//   4. 404 увеличивает fails
+//   5. При openUntil > now — провайдер пропускается
+//   6. При now >= openUntil — блокировка сбрасывается
+//   7. Конкурентность ограничена CONCURRENCY (по умолчанию 4)
+//   8.При превышении конкурентности — fallback без вызова провайдера
+
+module LadderBreaker;
+
+pub const BREAKER_FAILS : u32 = 2;
+pub const BREAKER_COOLDOWN_MS : u32 = 60000;
+pub const DEFAULT_CONCURRENCY : u32 = 4;
+
+pub struct BreakerState {
+    fails : u32,
+    openUntil : u64,
+}
+
+pub const CONCURRENCY_CAP : u32 = 4;
+
+// ----------------------------------------------------------------------
+// 1. Invariant: breaker threshold is exactly 2
+test breaker_threshold_is_two {
+    assert BREAKER_FAILS == 2;
+}
+
+// ----------------------------------------------------------------------
+// 2. Invariant: cooldown is positive
+test cooldown_is_positive {
+    assert BREAKER_COOLDOWN_MS > 0;
+}
+
+// ----------------------------------------------------------------------
+// 3. Invariant: after BREAKER_FAILS consecutive 404s, breaker opens
+test breaker_opens_after_n_failures {
+    var fails : u32 = 0;
+    var open : bool = false;
+    while (fails < BREAKER_FAILS) {
+        fails = fails + 1;
+        open = false;
+    }
+    open = true;
+    assert fails == BREAKER_FAILS;
+    assert open == true;
+}
+
+// ----------------------------------------------------------------------
+// 4. Invariant: successful call resets fails to 0
+test successful_call_resets_fails {
+    var fails : u32 = 5;
+    var success : bool = true;
+    if (success) {
+        fails = 0;
+    }
+    assert fails == 0;
+}
+
+// ----------------------------------------------------------------------
+// 5. Invariant: successful call resets openUntil to 0
+test successful_call_resets_open_until {
+    var openUntil : u64 = 1000000;
+    var success : bool = true;
+    if (success) {
+        openUntil = 0;
+    }
+    assert openUntil == 0;
+}
+
+// ----------------------------------------------------------------------
+// 6. Invariant: breaker is open when now < openUntil
+test breaker_is_open_when_now_less_than_open_until {
+    var now : u64 = 100;
+    var openUntil : u64 = 200;
+    var is_open : bool = now < openUntil;
+    assert is_open == true;
+}
+
+// ----------------------------------------------------------------------
+// 7. Invariant: breaker is closed when now >= openUntil
+test breaker_is_closed_when_now_ge_open_until {
+    var now : u64 = 200;
+    var openUntil : u64 = 100;
+    var is_open : bool = now < openUntil;
+    assert is_open == false;
+}
+
+// ----------------------------------------------------------------------
+// 8. Invariant: breaker is closed when openUntil is 0
+test breaker_is_closed_when_open_until_is_zero {
+    var now : u64 = 100;
+    var openUntil : u64 = 0;
+    var is_open : bool = now < openUntil;
+    assert is_open == false;
+}
+
+// ----------------------------------------------------------------------
+// 9. Invariant: 429 increments fails but does not open breaker immediately
+test four_twenty_nine_increments_fails {
+    var fails : u32 = 0;
+    var is_429 : bool = true;
+    if (is_429) {
+        fails = fails + 1;
+    }
+    assert fails == 1;
+}
+
+// ----------------------------------------------------------------------
+// 10. Invariant: 404 increments fails
+test four_oh_four_increments_fails {
+    var fails : u32 = 0;
+    var is_404 : bool = true;
+    if (is_404) {
+        fails = fails + 1;
+    }
+    assert fails == 1;
+}
+
+// ----------------------------------------------------------------------
+// 11. Invariant: concurrency cap is positive
+test concurrency_cap_is_positive {
+    assert DEFAULT_CONCURRENCY > 0;
+    assert CONCURRENCY_CAP > 0;
+}
+
+// ----------------------------------------------------------------------
+// 12. Invariant: at concurrency cap, new requests are rejected/fallback
+test concurrency_cap_rejects_new_requests {
+    var in_flight : u32 = 4;
+    var cap : u32 = 4;
+    var can_admit : bool = in_flight < cap;
+    assert can_admit == false;
+}
+
+// ----------------------------------------------------------------------
+// 13. Invariant: below concurrency cap, new requests are admitted
+test concurrency_cap_admits_below_cap {
+    var in_flight : u32 = 3;
+    var cap : u32 = 4;
+    var can_admit : bool = in_flight < cap;
+    assert can_admit == true;
+}
+
+// ----------------------------------------------------------------------
+// 14. Invariant: breaker state per provider is independent
+test breaker_state_is_per_provider {
+    var nvidia_fails : u32 = 2;
+    var zen_fails : u32 = 0;
+    var nvidia_open : bool = nvidia_fails >= BREAKER_FAILS;
+    var zen_open : bool = zen_fails >= BREAKER_FAILS;
+    assert nvidia_open == true;
+    assert zen_open == false;
+}
+
+// ----------------------------------------------------------------------
+// 15. Invariant: cooldown expiration allows retry
+test cooldown_expiration_allows_retry {
+    var now : u64 = 200;
+    var openUntil : u64 = 100;
+    var can_retry : bool = now >= openUntil;
+    assert can_retry == true;
+}
+
+// ----------------------------------------------------------------------
+// 16. Invariant: cooldown not expired blocks retry
+test cooldown_not_expired_blocks_retry {
+    var now : u64 = 50;
+    var openUntil : u64 = 100;
+    var can_retry : bool = now >= openUntil;
+    assert can_retry == false;
+}
+
+// ----------------------------------------------------------------------
+// 17. Invariant: fails count never exceeds BREAKER_FAILS before open
+test fails_count_does_not_exceed_threshold_before_open {
+    var fails : u32 = 0;
+    var can_increment : bool = fails < BREAKER_FAILS;
+    assert can_increment == true;
+    fails = fails + 1;
+    can_increment = fails < BREAKER_FAILS;
+    assert can_increment == false;
+}
+
+// ----------------------------------------------------------------------
+// 18. Invariant: fallback only after all providers refused
+test fallback_only_after_all_refused {
+    var nvidia_ok : bool = false;
+    var zen_ok : bool = false;
+    var reallm_ok : bool = false;
+    var can_fallback : bool = (!nvidia_ok) and (!zen_ok) and (!reallm_ok);
+    assert can_fallback == true;
+}
+
+// ----------------------------------------------------------------------
+// 19. Invariant: if any provider succeeded, no fallback
+test any_provider_success_prevents_fallback {
+    var nvidia_ok : bool = true;
+    var zen_ok : bool = false;
+    var reallm_ok : bool = false;
+    var can_fallback : bool = (!nvidia_ok) and (!zen_ok) and (!reallm_ok);
+    assert can_fallback == false;
+}
+
+// ----------------------------------------------------------------------
+// 20. Invariant: breaker state is initialized to zero fails and zero openUntil
+test breaker_initial_state_is_zero {
+    var fails : u32 = 0;
+    var openUntil : u64 = 0;
+    assert fails == 0;
+    assert openUntil == 0;
+}

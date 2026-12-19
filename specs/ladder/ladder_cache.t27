@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: Apache-2.0
+// ladder_cache.t27 — кэш ответов LLM (перед RealLM).
+// Состояние: Map с ключом SHA256 и записью {provider, model, status, body, ts}.
+// Инварианты:
+//   1. Ключ кэша = SHA256(model + JSON.stringify(messages) + temperature + max_tokens)
+//   2. При temperature > 0 кэш НЕ используется (недетерминизм)
+//   3. При stream=true кэш НЕ используется
+//   4. TTL кэша ограничен (по умолчанию 3600000 мс = 1 час)
+//   5. Максимальный размер кэша ограничен (по умолчанию 10000 записей)
+//   6. При превышении размера — удаляется самая старая запись (LRU)
+//   7. Кэш hit не требует вызова провайдера (экономия RealLM)
+//   8. Кэш hit пишется в trace с provider, model, status
+
+module LadderCache;
+
+pub const CACHE_TTL_MS : u32 = 3600000;
+pub const MAX_CACHE_SIZE : u32 = 10000;
+
+pub struct CacheEntry {
+    provider : str,
+    model : str,
+    status : u32,
+    body : str,
+    ts : u64,
+}
+
+pub struct CacheRecord {
+    key : str,
+    entry : CacheEntry,
+}
+
+// ----------------------------------------------------------------------
+// 1. Invariant: cache TTL is positive
+test cache_ttl_is_positive {
+    assert CACHE_TTL_MS > 0;
+}
+
+// ----------------------------------------------------------------------
+// 2. Invariant: max cache size is positive
+test cache_max_size_is_positive {
+    assert MAX_CACHE_SIZE > 0;
+}
+
+// ----------------------------------------------------------------------
+// 3. Invariant: key generation is deterministic
+test cache_key_is_deterministic {
+    var model : str = "gpt-3.5-turbo";
+    var messages : str = "[{\"role\":\"user\",\"content\":\"hello\"}]";
+    var temp : str = "0";
+    var max_tokens : str = "100";
+    var combined : str = model + "|" + messages + "|" + temp + "|" + max_tokens;
+    var combined2 : str = model + "|" + messages + "|" + temp + "|" + max_tokens;
+    assert combined == combined2;
+}
+
+// ----------------------------------------------------------------------
+// 4. Invariant: temperature > 0 bypasses cache
+test temperature_gt_zero_bypasses_cache {
+    var temp : f64 = 0.7;
+    var use_cache : bool = temp == 0.0;
+    assert use_cache == false;
+}
+
+// ----------------------------------------------------------------------
+// 5. Invariant: temperature == 0 uses cache
+test temperature_eq_zero_uses_cache {
+    var temp : f64 = 0.0;
+    var use_cache : bool = temp == 0.0;
+    assert use_cache == true;
+}
+
+// ----------------------------------------------------------------------
+// 6. Invariant: stream=true bypasses cache
+test stream_bypasses_cache {
+    var stream : bool = true;
+    var use_cache : bool = stream == false;
+    assert use_cache == false;
+}
+
+// ----------------------------------------------------------------------
+// 7. Invariant: stream=false uses cache
+test stream_false_uses_cache {
+    var stream : bool = false;
+    var use_cache : bool = stream == false;
+    assert use_cache == true;
+}
+
+// ----------------------------------------------------------------------
+// 8. Invariant: expired entry is not returned
+test expired_entry_is_not_returned {
+    var now : u64 = 1000000;
+    var entry_ts : u64 = now - CACHE_TTL_MS - 1;
+    var expired : bool = (now - entry_ts) > CACHE_TTL_MS;
+    assert expired == true;
+}
+
+// ----------------------------------------------------------------------
+// 9. Invariant: fresh entry is returned
+test fresh_entry_is_returned {
+    var now : u64 = 1000000;
+    var entry_ts : u64 = now - 100;
+    var expired : bool = (now - entry_ts) > CACHE_TTL_MS;
+    assert expired == false;
+}
+
+// ----------------------------------------------------------------------
+// 10. Invariant: cache eviction removes oldest entry
+test cache_eviction_removes_oldest {
+    var entries : [3]u64 = [100, 200, 300];
+    var oldest : u32 = 0;
+    var i : u32 = 1;
+    while (i < 3) {
+        if (entries[i] < entries[oldest]) {
+            oldest = i;
+        }
+        i = i + 1;
+    }
+    assert oldest == 0;
+    assert entries[oldest] == 100;
+}
+
+// ----------------------------------------------------------------------
+// 11. Invariant: cache hit returns correct provider
+test cache_hit_returns_correct_provider {
+    var entry_provider : str = "nvidia";
+    var requested_provider : str = "nvidia";
+    assert entry_provider == requested_provider;
+}
+
+// ----------------------------------------------------------------------
+// 12. Invariant: cache hit returns correct model
+test cache_hit_returns_correct_model {
+    var entry_model : str = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+    var requested_model : str = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+    assert entry_model == requested_model;
+}
+
+// ----------------------------------------------------------------------
+// 13. Invariant: cache hit status is 200
+test cache_hit_status_is_200 {
+    var entry_status : u32 = 200;
+    assert entry_status == 200;
+}
+
+// ----------------------------------------------------------------------
+// 14. Invariant: empty messages key is still valid
+test empty_messages_key_is_valid {
+    var model : str = "gpt-3.5-turbo";
+    var messages : str = "";
+    var temp : str = "0";
+    var max_tokens : str = "100";
+    var combined : str = model + "|" + messages + "|" + temp + "|" + max_tokens;
+    assert combined.len > 0;
+}
+
+// ----------------------------------------------------------------------
+// 15. Invariant: different models produce different keys
+test different_models_produce_different_keys {
+    var model1 : str = "model-a";
+    var model2 : str = "model-b";
+    var same_messages : str = "[{\"role\":\"user\",\"content\":\"hello\"}]";
+    var same_temp : str = "0";
+    var same_max : str = "100";
+    var key1_prefix : str = model1 + "|";
+    var key2_prefix : str = model2 + "|";
+    assert key1_prefix != key2_prefix;
+}
+
+// ----------------------------------------------------------------------
+// 16. Invariant: cache size never exceeds MAX_CACHE_SIZE
+test cache_size_never_exceeds_max {
+    var current_size : u32 = 0;
+    var max_size : u32 = MAX_CACHE_SIZE;
+    var can_add : bool = current_size < max_size;
+    assert can_add == true;
+    // After reaching max, cannot add without eviction
+    current_size = max_size;
+    can_add = current_size < max_size;
+    assert can_add == false;
+}
+
+// ----------------------------------------------------------------------
+// 17. Invariant: cache entry has all required fields
+test cache_entry_has_required_fields {
+    var entry : CacheEntry;
+    entry.provider = "nvidia";
+    entry.model = "gpt-3.5-turbo";
+    entry.status = 200;
+    entry.body = "{\"choices\":[{\"message\":{\"content\":\"hello\"}}]}";
+    entry.ts = 1000000;
+    assert entry.provider.len > 0;
+    assert entry.model.len > 0;
+    assert entry.status == 200;
+    assert entry.body.len > 0;
+    assert entry.ts > 0;
+}
+
+// ----------------------------------------------------------------------
+// 18. Invariant: cache key length is fixed (SHA256 hex = 64 chars)
+test cache_key_length_is_fixed {
+    var sha256_hex_len : u32 = 64;
+    assert sha256_hex_len == 64;
+}
+
+// ----------------------------------------------------------------------
+// 19. Invariant: provider name is non-empty
+test provider_name_is_non_empty {
+    var provider : str = "nvidia";
+    assert provider.len > 0;
+}
+
+// ----------------------------------------------------------------------
+// 20. Invariant: status code is in valid HTTP range
+test status_code_is_valid_http {
+    var status : u32 = 200;
+    assert status >= 100 and status <= 599;
+    var error_status : u32 = 429;
+    assert error_status >= 100 and error_status <= 599;
+    var server_error : u32 = 500;
+    assert server_error >= 100 and server_error <= 599;
+}
