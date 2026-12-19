@@ -19,6 +19,7 @@
 // Model substitution on first attempt: the client's model (auto / swift15-xxs
 // / anything) is replaced with the provider's correct model before sending.
 
+import crypto from 'node:crypto'
 import http from 'node:http'
 import https from 'node:https'
 import { execFile } from 'node:child_process'
@@ -59,6 +60,45 @@ const BREAKER_COOLDOWN_MS = Number(process.env.REALLM_BREAKER_COOLDOWN_MS || 600
 const FALLBACK_TIMEOUT_MS = Number(process.env.FALLBACK_TIMEOUT_MS || 3600000)
 const LOG = join(homedir(), '.t27os', 'ladder-reallm.log')
 
+// Response cache (DSH cache layer before RealLM).
+// Key = SHA256(model + JSON.stringify(messages) + temperature + max_tokens).
+// Do NOT cache when temperature > 0 (non-deterministic). TTL = CACHE_TTL_MS.
+const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 3600000) // 1 hour
+const cache = new Map() // key => { ts, provider, model, status, body }
+
+function cacheKey(model, messages, temperature, maxTokens) {
+  const h = crypto.createHash('sha256')
+  h.update(model || '')
+  h.update('|')
+  h.update(JSON.stringify(messages || []))
+  h.update('|')
+  h.update(String(temperature ?? 0))
+  h.update('|')
+  h.update(String(maxTokens ?? 0))
+  return h.digest('hex')
+}
+
+function cacheGet(key) {
+  const entry = cache.get(key)
+  if (!entry) return null
+  if (Date.now() - entry.ts > CACHE_TTL_MS) {
+    cache.delete(key)
+    return null
+  }
+  return entry
+}
+
+function cacheSet(key, entry) {
+  // Simple size cap to prevent unbounded growth
+  if (cache.size > 10000) {
+    const oldest = Math.min(...cache.values().map(e => e.ts))
+    for (const [k, v] of cache) {
+      if (v.ts === oldest) { cache.delete(k); break }
+    }
+  }
+  cache.set(key, { ...entry, ts: Date.now() })
+}
+
 const stats = {
   accepted: 0, nvidia200: 0, zen200: 0, reallm200: 0,
   refused: 0, fallbacks: 0, breakerSkips: 0, busySkips: 0, startedAt: Date.now(),
@@ -97,44 +137,107 @@ function readKey(account) {
     const v = out.trim()
     slot.value = v || null
     slot.at = now
+    return slot.value
   } catch {
-    slot.value = null
-    slot.at = now
+    // Keychain not available in launchd context; fall through to file
   }
+  // 3) Key file with mode 600 (file with key only, no .env)
+  try {
+    const keyFile = join(homedir(), '.t27os', 'keys', `${account}.key`)
+    const fs = require('fs')
+    const v = fs.readFileSync(keyFile, 'utf8').trim()
+    if (v) {
+      slot.value = v
+      slot.at = now
+      return slot.value
+    }
+  } catch {
+    // File not found or unreadable — key not available
+  }
+  slot.value = null
+  slot.at = now
   return slot.value
 }
 
 const fallbackAgent = new http.Agent({ keepAlive: true, maxSockets: 64, maxFreeSockets: 16 })
 
-function forwardToFallback(req, res, body) {
+// forwardToFallback — вызов ladder-buffer → ladder-native через отдельную очередь
+async function forwardToFallback(req, res, body) {
   stats.fallbacks++
   const headers = { ...req.headers, host: `${FALLBACK_HOST}:${FALLBACK_PORT}` }
   if (body && body.length) headers['content-length'] = String(body.length)
-  const up = http.request({
-    host: FALLBACK_HOST, port: FALLBACK_PORT, path: req.url, method: req.method,
-    headers, agent: fallbackAgent,
-  }, (upRes) => {
-    if (!res.headersSent) res.writeHead(upRes.statusCode || 502, upRes.headers)
-    upRes.pipe(res)
-    upRes.on('error', () => res.destroy())
-  })
-  up.setTimeout(FALLBACK_TIMEOUT_MS, () => up.destroy(new Error('fallback timeout')))
-  up.on('error', (e) => {
-    const msg = (e && (e.code || e.message)) || 'unknown'
-    log(`fallback error ${msg}`)
-    if (!res.headersSent) {
-      const payload = Buffer.from(JSON.stringify({
-        error: { message: `ladder head fallback unreachable: ${msg}`, type: 'upstream_error' },
-      }))
-      res.writeHead(502, { 'content-type': 'application/json', 'content-length': String(payload.length) })
-      res.end(payload)
-    } else {
-      res.destroy()
+
+  const maxRetries = 3
+  let attempt = 0
+
+  while (attempt < maxRetries) {
+    attempt++
+    const attemptStart = Date.now()
+
+    // Acquire slot in ladder-native queue
+    await acquireLadderNativeSlot()
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const up = http.request({
+          host: FALLBACK_HOST, port: FALLBACK_PORT, path: req.url, method: req.method,
+          headers, agent: fallbackAgent,
+        }, (upRes) => {
+          const status = upRes.statusCode || 0
+          if (!res.headersSent) res.writeHead(status || 502, upRes.headers)
+          upRes.pipe(res)
+          upRes.on('error', () => res.destroy())
+          resolve({ status })
+        })
+        up.setTimeout(FALLBACK_TIMEOUT_MS, () => up.destroy(new Error('fallback timeout')))
+        up.on('error', (e) => {
+          const msg = (e && (e.code || e.message)) || 'unknown'
+          log(`fallback error ${msg}`)
+          if (!res.headersSent) {
+            const payload = Buffer.from(JSON.stringify({
+              error: { message: `ladder head fallback unreachable: ${msg}`, type: 'upstream_error' },
+            }))
+            res.writeHead(502, { 'content-type': 'application/json', 'content-length': String(payload.length) })
+            res.end(payload)
+          } else {
+            res.destroy()
+          }
+          reject(e)
+        })
+        res.on('close', () => { if (!res.writableEnded) up.destroy() })
+        if (body && body.length) up.write(body)
+        up.end()
+      })
+
+      // Success
+      if (result.status === 200) {
+        log(`ladder-buffer OK on attempt ${attempt}/${maxRetries}`)
+        return
+      }
+
+      // 429 queue_overflow — retry with backoff
+      if (result.status === 429 && attempt < maxRetries) {
+        const backoffMs = Math.min(RETRY_BASE_MS * Math.pow(2, attempt - 1), RETRY_CAP_MS)
+        log(`ladder-buffer 429 queue_overflow attempt ${attempt}/${maxRetries}, backoff ${backoffMs}ms`)
+        await new Promise(resolve => setTimeout(resolve, backoffMs))
+        continue
+      }
+
+      // Other error — stop retrying
+      log(`ladder-buffer status ${result.status} on attempt ${attempt}/${maxRetries}, giving up`)
+      return
+    } finally {
+      releaseLadderNativeSlot()
     }
-  })
-  res.on('close', () => { if (!res.writableEnded) up.destroy() })
-  if (body && body.length) up.write(body)
-  up.end()
+  }
+
+  // All retries exhausted
+  if (!res.headersSent) {
+    const payload = Buffer.from(JSON.stringify({
+      error: { message: `ladder head fallback queue overflow after ${maxRetries} retries`, type: 'queue_overflow' },
+    }))
+    res.writeHead(503, { 'content-type': 'application/json', 'content-length': String(payload.length) })
+    res.end(payload)
+  }
 }
 
 // Write an event directly to the OpenTrace SQLite database (~/.trace/trace.db).
@@ -172,8 +275,9 @@ function retryAfterMs(headers, defaultMs = 60000) {
 // Try one provider. The model is ALREADY substituted to the provider's correct
 // model by the caller before this is called. `requestedModel` is the original
 // model the client asked for (used only for the trace event). Resolves
-// {ok:true, res} or {ok:false, status, name, error, retryAfterMs}.
-function tryProvider(name, url, headers, body, timeoutMs, resWritable, requestedModel) {
+// {ok:true, body, name} or {ok:false, status, name, error, retryAfterMs}.
+// When cacheable is true, the response body is buffered and cached.
+function tryProvider(name, url, headers, body, timeoutMs, resWritable, requestedModel, cacheable, ck, clientModel, messages, temperature, maxTokens) {
   return new Promise((resolve) => {
     const isHttps = url.startsWith('https:')
     const mod = isHttps ? https : http
@@ -198,9 +302,25 @@ function tryProvider(name, url, headers, body, timeoutMs, resWritable, requested
         return
       }
       if (!resWritable) { upRes.destroy(); resolve({ ok: false, status: 0, name }); return }
-      // Send trace event for the success (provider, model actually used, status, latency 0 — real time is in the log)
-      sendTraceEvent(name, requestedModel || '(unknown)', 200, 0, headers['x-trace-agent'] || 'DSH')
-      resolve({ ok: true, res: upRes, name })
+      // Buffer response body for potential caching
+      const chunks = []
+      upRes.on('data', (c) => chunks.push(c))
+      upRes.on('end', () => {
+        const buffered = Buffer.concat(chunks)
+        // Send trace event for the success
+        sendTraceEvent(name, requestedModel || '(unknown)', 200, 0, headers['x-trace-agent'] || 'DSH')
+        // Cache if cacheable (cacheable already implies non-streaming, temperature=0)
+        if (cacheable) {
+          cacheSet(ck, {
+            provider: name,
+            model: requestedModel || '(unknown)',
+            status: 200,
+            body: buffered.toString('utf8'),
+          })
+        }
+        resolve({ ok: true, body: buffered, name })
+      })
+      upRes.on('error', () => res.destroy())
     })
     let settled = false
     up.on('error', (e) => {
@@ -244,6 +364,68 @@ function substituteModel(rawBody, defaultModel) {
   return Buffer.from(JSON.stringify(parsed))
 }
 
+// LADDER-NATIVE QUEUE (separate from ladder-reallm concurrency)
+// ladder-native on :3131 has its own 64-slot queue. We add our own queue
+// in front so we don't flood it when all 64 slots are busy.
+// MAX_LADDER_NATIVE_CONCURRENCY = 4 simultaneous calls to ladder-native
+// MAX_LADDER_NATIVE_QUEUE = 64 waiting requests
+// QUEUE_TIMEOUT_MS = 60 seconds max wait in queue
+const LADDER_NATIVE_CONCURRENCY = 4
+const LADDER_NATIVE_QUEUE_MAX = 64
+const LADDER_NATIVE_QUEUE_TIMEOUT_MS = 60000
+
+let ladderNativeInFlight = 0
+let ladderNativeQueue = [] // array of { resolve, reject, startTime }
+let ladderNativeQueueTimer = null
+
+function processLadderNativeQueue() {
+  while (ladderNativeInFlight < LADDER_NATIVE_CONCURRENCY && ladderNativeQueue.length > 0) {
+    const entry = ladderNativeQueue.shift()
+    // Check if this request has been waiting too long
+    const waitTime = Date.now() - entry.startTime
+    if (waitTime > LADDER_NATIVE_QUEUE_TIMEOUT_MS) {
+      entry.reject(new Error('queue_timeout'))
+      continue
+    }
+    ladderNativeInFlight++
+    entry.resolve()
+  }
+  if (ladderNativeQueue.length > 0 && !ladderNativeQueueTimer) {
+    ladderNativeQueueTimer = setTimeout(() => {
+      ladderNativeQueueTimer = null
+      processLadderNativeQueue()
+    }, 500)
+  }
+}
+
+function acquireLadderNativeSlot() {
+  return new Promise((resolve, reject) => {
+    if (ladderNativeInFlight < LADDER_NATIVE_CONCURRENCY) {
+      ladderNativeInFlight++
+      resolve()
+    } else if (ladderNativeQueue.length >= LADDER_NATIVE_QUEUE_MAX) {
+      reject(new Error('queue_overflow'))
+    } else {
+      ladderNativeQueue.push({
+        resolve: () => { ladderNativeInFlight++; resolve() },
+        reject,
+        startTime: Date.now(),
+      })
+      if (!ladderNativeQueueTimer) {
+        ladderNativeQueueTimer = setTimeout(() => {
+          ladderNativeQueueTimer = null
+          processLadderNativeQueue()
+        }, 500)
+      }
+    }
+  })
+}
+
+function releaseLadderNativeSlot() {
+  ladderNativeInFlight--
+  processLadderNativeQueue()
+}
+
 async function handleChat(req, res, rawBody) {
   let resWritable = true
   const now = Date.now()
@@ -252,10 +434,50 @@ async function handleChat(req, res, rawBody) {
   const wantsStream = parsed && !!parsed.stream
 
   const clientModel = parsed && typeof parsed.model === 'string' ? parsed.model : '(none)'
+  const temperature = parsed && typeof parsed.temperature === 'number' ? parsed.temperature : 0
+  const maxTokens = parsed && typeof parsed.max_tokens === 'number' ? parsed.max_tokens : 0
+  const messages = parsed && Array.isArray(parsed.messages) ? parsed.messages : []
 
+  // === DSH RESPONSE CACHE (before RealLM) ===
+  // Skip cache for streaming or non-deterministic (temperature > 0) requests
+  let cached = null
+  if (!wantsStream && temperature === 0) {
+    const ck = cacheKey(clientModel, messages, temperature, maxTokens)
+    cached = cacheGet(ck)
+    if (cached) {
+      log(`head=cache HIT model=${cached.model} status=${cached.status} agent=${headers['x-trace-agent'] || 'DSH'}`)
+      // Write trace event for cache hit
+      sendTraceEvent(cached.provider, cached.model, cached.status, 0, headers['x-trace-agent'] || 'DSH')
+      resWritable = true
+      res.writeHead(200, { 'content-type': 'application/json', 'x-cache': 'hit' })
+      res.end(cached.body)
+      return
+    }
+  }
+  const ZEN_FREE_MODELS = [
+    'deepseek-v4.1-flash-free',
+    'flint-v1.1-free',
+    'mimo-v2.6-flash-free',
+    'nemotron-3.5-super-vl-free',
+    'nemotron-3.5-lightning-free',
+    'muse-ember-1.1-free',
+    'big-pickle',
+    'hy4-flash-free',
+    'subq-savant-1.4-free',
+    'jev-1.13-free',
+  ]
+
+  // Build the chain: NVIDIA first, then every Zen free model as its own attempt, then paid RealLM
   const chain = [
     { name: 'nvidia', url: NVIDIA_URL, timeout: NVIDIA_HEADER_MS, keyAccount: 'nvidia', defaultModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b' },
-    { name: 'zen', url: ZEN_URL, timeout: ZEN_HEADER_MS, keyAccount: null, defaultModel: 'deepseek-v4.1-flash-free' },
+    ...ZEN_FREE_MODELS.map(m => ({
+      name: `zen:${m}`,
+      provider: 'zen',
+      url: ZEN_URL,
+      timeout: ZEN_HEADER_MS,
+      keyAccount: null,
+      defaultModel: m,
+    })),
     { name: 'reallm', url: REALLM_URL, timeout: wantsStream
         ? Math.min(STREAM_CAP_MS, Math.round(STREAM_BASE_MS + rawBody.length * STREAM_PER_BYTE_MS))
         : JSON_HEADER_MS, keyAccount: 'reallm', defaultModel: REALLM_MODEL },
@@ -270,7 +492,9 @@ async function handleChat(req, res, rawBody) {
     if (settled) break
 
     // Per-provider breaker: skip if this provider is cooling down
-    const b = breaker[step.name]
+    const bKey = step.provider || step.name
+    if (!breaker[bKey]) breaker[bKey] = { fails: 0, openUntil: 0 }
+    const b = breaker[bKey]
     if (now < b.openUntil) {
       log(`head=${step.name} breaker open (${Math.ceil((b.openUntil - now) / 1000)}s left); skip`)
       continue
@@ -304,34 +528,55 @@ async function handleChat(req, res, rawBody) {
     inFlight++
     const t0 = Date.now()
 
-    const result = await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable, step.defaultModel)
+    const cacheable = !wantsStream && temperature === 0
+    const ck = cacheKey(clientModel, messages, temperature, maxTokens)
+
+    // Wrap tryProvider with ladder-native queue for ladder-native calls (fallback)
+    const tryProviderWithQueue = async (stepResult) => {
+      if (step.name === 'reallm') {
+        // Ladder-native calls go through queue
+        await acquireLadderNativeSlot()
+        try {
+          const result = await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable, step.defaultModel, cacheable, ck, clientModel, messages, temperature, maxTokens)
+          return result
+        } finally {
+          releaseLadderNativeSlot()
+        }
+      } else {
+        return await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable, step.defaultModel, cacheable, ck, clientModel, messages, temperature, maxTokens)
+      }
+    }
+
+    const result = await tryProviderWithQueue()
 
     if (result.ok) {
       settled = true
       inFlight--
       b.fails = 0
       b.openUntil = 0
-      if (step.name === 'nvidia') stats.nvidia200++
-      if (step.name === 'zen') stats.zen200++
-      if (step.name === 'reallm') {
+      if (bKey === 'nvidia') stats.nvidia200++
+      if (bKey === 'zen') stats.zen200++
+      if (bKey === 'reallm') {
         stats.reallm200++
       }
       const ttfb = Date.now() - t0
-      respond(res, result.res, resWritable)
-      result.res.on('end', () => log(`head=${step.name} status=200 stream=${wantsStream} bytes=${rawBody.length} clientModel=${clientModel} model=${step.defaultModel} ttfb=${ttfb}ms total=${Date.now() - t0}ms`))
-      result.res.on('error', () => { log(`head=${step.name} stream error after 200 bytes=${rawBody.length}`); res.destroy() })
+      // Write buffered body to client
+      resWritable = true
+      res.writeHead(200, { 'content-type': 'application/json', 'x-cache': cached ? 'hit' : 'miss' })
+      res.end(result.body)
       return
     }
 
-    // Provider refused. 429: honor Retry-After before trying next provider.
-    if (result.status === 429 && result.retryAfterMs) {
-      log(`head=${step.name} refused http_429 (#${b.fails + 1}) clientModel=${clientModel} model=${step.defaultModel} retryAfter=${result.retryAfterMs}ms; waiting before next`)
-      await new Promise((r) => setTimeout(r, result.retryAfterMs))
-    }
-    if (result.status === 404) {
+    // Provider refused. 429: exponential backoff before next provider.
+    if (result.status === 429) {
+      b.fails++
+      const backoffMs = Math.min(RETRY_BASE_MS * Math.pow(2, b.fails - 1), RETRY_CAP_MS)
+      log(`head=${step.name} refused http_429 rate_limit model=${step.defaultModel} retryAfter=${result.retryAfterMs}ms backoff=${backoffMs}ms; wait then try next`)
+      await new Promise(resolve => setTimeout(resolve, backoffMs))
+    } else if (result.status === 404) {
       b.fails++
       log(`head=${step.name} refused http_404 (#${b.fails}) clientModel=${clientModel} model=${step.defaultModel} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
-    } else if (result.status !== 429) {
+    } else {
       log(`head=${step.name} refused reason=${result.error || 'http_' + result.status} status=${result.status || 0} clientModel=${clientModel} model=${step.defaultModel} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
     }
     inFlight--
