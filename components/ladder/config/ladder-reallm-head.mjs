@@ -21,7 +21,7 @@
 
 import http from 'node:http'
 import https from 'node:https'
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -81,6 +81,15 @@ function readKey(account) {
   const now = Date.now()
   const slot = keyCache[account]
   if (slot.value && now - slot.at < 60000) return slot.value
+  // 1) Environment variable (works when launched from terminal/cron)
+  const envName = account === 'nvidia' ? 'NVIDIA_API_KEY' : account === 'reallm' ? 'REAL_LM_API_KEY' : account
+  const envVal = process.env[envName]
+  if (envVal && envVal.trim()) {
+    slot.value = envVal.trim()
+    slot.at = now
+    return slot.value
+  }
+  // 2) macOS Keychain (works in user session)
   try {
     const out = execFileSync('/usr/bin/security',
       ['find-generic-password', '-s', KEY_SERVICE, '-a', account, '-w'],
@@ -128,10 +137,43 @@ function forwardToFallback(req, res, body) {
   up.end()
 }
 
+// Write an event directly to the OpenTrace SQLite database (~/.trace/trace.db).
+// Fields: provider, model, status, latency_ms, agent_name.
+// Fire-and-forget: never blocks or breaks the caller.
+function sendTraceEvent(provider, model, status, latencyMs, agent) {
+  try {
+    const id = 'evt-' + Date.now() + '-' + Math.floor(Math.random() * 1000000)
+    const timestamp = new Date().toISOString()
+    const endpoint = '/v1/chat/completions'
+    const p = String(provider == null ? '' : provider).replace(/'/g, "''")
+    const m = String(model == null ? '' : model).replace(/'/g, "''")
+    const a = String(agent == null ? 'DSH' : agent).replace(/'/g, "''")
+    const sql = `INSERT INTO calls (id, timestamp, provider, model, endpoint, status_code, latency_ms, ttft_ms, input_tokens, output_tokens, cost_usd, request_body, response_body, error, provider_request_id, trace_id, parent_id, prompt_hash, tags, agent_name, workflow_id, span_name) VALUES ('${id}', '${timestamp}', '${p}', '${m}', '${endpoint}', ${status}, ${latencyMs}, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '${a}', NULL, NULL);`
+    const dbPath = '/Users/playom/.trace/trace.db'
+    execFile('/usr/bin/sqlite3', [dbPath, sql], (err) => {
+      if (err) { /* never break a request */ }
+    })
+  } catch { /* never break a request */ }
+}
+
+// Parse Retry-After header value into milliseconds.
+// Default 60 s when header missing or unparseable.
+function retryAfterMs(headers, defaultMs = 60000) {
+  const h = headers && (headers['retry-after'] || headers['Retry-After'])
+  if (!h) return defaultMs
+  const v = Number(h)
+  if (Number.isFinite(v) && v > 0) {
+    // Header may be seconds (typical) — treat as seconds
+    return v * 1000
+  }
+  return defaultMs
+}
+
 // Try one provider. The model is ALREADY substituted to the provider's correct
-// model by the caller before this is called. Resolves {ok:true, res} or
-// {ok:false, status, name, error}.
-function tryProvider(name, url, headers, body, timeoutMs, resWritable) {
+// model by the caller before this is called. `requestedModel` is the original
+// model the client asked for (used only for the trace event). Resolves
+// {ok:true, res} or {ok:false, status, name, error, retryAfterMs}.
+function tryProvider(name, url, headers, body, timeoutMs, resWritable, requestedModel) {
   return new Promise((resolve) => {
     const isHttps = url.startsWith('https:')
     const mod = isHttps ? https : http
@@ -147,12 +189,17 @@ function tryProvider(name, url, headers, body, timeoutMs, resWritable) {
       },
     }, (upRes) => {
       const status = upRes.statusCode || 0
+      const raMs = retryAfterMs(upRes.headers)
       if (status !== 200) {
         upRes.resume()
-        resolve({ ok: false, status, name })
+        // Send trace event for the refusal (provider, model used for this attempt, status)
+        sendTraceEvent(name, requestedModel || '(unknown)', status, raMs, headers['x-trace-agent'] || 'DSH')
+        resolve({ ok: false, status, name, retryAfterMs: raMs })
         return
       }
       if (!resWritable) { upRes.destroy(); resolve({ ok: false, status: 0, name }); return }
+      // Send trace event for the success (provider, model actually used, status, latency 0 — real time is in the log)
+      sendTraceEvent(name, requestedModel || '(unknown)', 200, 0, headers['x-trace-agent'] || 'DSH')
       resolve({ ok: true, res: upRes, name })
     })
     let settled = false
@@ -252,12 +299,12 @@ async function handleChat(req, res, rawBody) {
       delete baseHeaders.authorization
     }
 
-    // Substitute model on FIRST attempt — never send client's model to NVIDIA/Zen
+    // Substitute model on the first attempt — never send client's model to NVIDIA/Zen
     const body = substituteModel(rawBody, step.defaultModel)
     inFlight++
     const t0 = Date.now()
 
-    const result = await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable)
+    const result = await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable, step.defaultModel)
 
     if (result.ok) {
       settled = true
@@ -276,11 +323,15 @@ async function handleChat(req, res, rawBody) {
       return
     }
 
-    // Provider refused. If 404, count toward breaker.
+    // Provider refused. 429: honor Retry-After before trying next provider.
+    if (result.status === 429 && result.retryAfterMs) {
+      log(`head=${step.name} refused http_429 (#${b.fails + 1}) clientModel=${clientModel} model=${step.defaultModel} retryAfter=${result.retryAfterMs}ms; waiting before next`)
+      await new Promise((r) => setTimeout(r, result.retryAfterMs))
+    }
     if (result.status === 404) {
       b.fails++
       log(`head=${step.name} refused http_404 (#${b.fails}) clientModel=${clientModel} model=${step.defaultModel} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
-    } else {
+    } else if (result.status !== 429) {
       log(`head=${step.name} refused reason=${result.error || 'http_' + result.status} status=${result.status || 0} clientModel=${clientModel} model=${step.defaultModel} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
     }
     inFlight--

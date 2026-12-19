@@ -7,7 +7,7 @@
 - **Public mini-app address:** `https://app.t27.ai` (render behind Caddy on `127.0.0.1:8090`, editor on `:8099`).
 - **Secrets to VPS only encrypted.** Move secrets to the server only via `age`/`sops`, permissions `chmod 600`, outside repositories. Do not print or log secret values. Source of truth — Keychain or password manager.
 - **Disk hygiene.** Do not start builds with less than 10 GiB free. Heavy builds and panels go to VPS. Before deleting anything ≥ 1 GiB, ask the owner and verify SHA-256 of local and remote copies match.
-- **Model order:** NVIDIA → OpenCode Zen (free) → RealLM. All calls go through OpenTrace `http://localhost:4000/v1` with header `X-Trace-Agent: <agent name>`.
+- **Model order:** NVIDIA → OpenCode Zen (free) → RealLM. RealLM calls go through OpenTrace `http://localhost:4000/v1` with header `X-Trace-Agent: <agent name>`; NVIDIA and Zen are called directly, but their events are written to the OpenTrace trace DB with `provider`, `model`, `status`, `latency_ms` and `agent_name`.
 - **Before deleting a checkout:** `git status` must be clean and `git log origin/HEAD..HEAD` must be empty (everything pushed).
 - **w3070 under repair and excluded.** No work on w3070 without explicit owner confirmation.
 - **VPS quota:** `~/agent-files/` capped at 100 GiB; archives older than 30 days are subject to cleanup.
