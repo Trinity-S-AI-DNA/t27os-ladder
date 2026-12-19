@@ -109,20 +109,33 @@ Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
   measurement-based estimate.
 - Evidence and rollback steps: `evidence/ladder-reallm-head-2026-12-19.md`.
 
-#### Chain update (same day): NVIDIA → OpenCode Zen → RealLM via OpenTrace
+#### Chain update (same day): NVIDIA → OpenCode Zen → RealLM
 
 The head proxy `components/ladder/config/ladder-reallm-head.mjs` now walks three
-providers in order, every call proxied through OpenTrace `http://127.0.0.1:4000/v1`:
+providers in order:
 
-1. NVIDIA `https://integrate.api.nvidia.com/v1/chat/completions` (Keychain `ai.t27.os/nvidia`)
-2. OpenCode Zen `http://127.0.0.1:3132/v1/chat/completions` (local facade)
-3. RealLM `https://reallm.reactotron.ru/v1/chat/completions` (Keychain `ai.t27.os/reallm`)
+1. **NVIDIA** `https://integrate.api.nvidia.com/v1/chat/completions` — called
+   directly (Keychain `ai.t27.os/nvidia`). Model substituted to
+   `nvidia/nemotron-3.5-super-vl-120b-a12b` on first attempt. Verified: 200.
+2. **OpenCode Zen** `https://opencode.ai/zen/v1/chat/completions` — called
+   directly (not local Ollama). Model substituted to `deepseek-v4.1-flash-free`
+   on first attempt. Returns 429 (free tier rate limit); circuit breaker disables
+   for 60 s after 2 consecutive refusals.
+3. **RealLM** `https://reallm.reactotron.ru/v1/chat/completions` — called through
+   OpenTrace `http://127.0.0.1:4000/v1` for tracing (Keychain `ai.t27.os/reallm`).
+   Model substituted to `swift15-xxs`. Verified: 200, but slow (ttfb 4–70 s).
 
-OpenTrace routes `/v1/nvidia/*` → NVIDIA, `/v1/zen/*` → Zen, default → RealLM.
-Agents set `X-Trace-Agent` (`OpenCode`, `DSH`) so calls are named in the
-OpenTrace UI (`http://localhost:8080`). Request bodies are redacted in the
-trace DB (`redact_fields = ["messages"]`).
+**Important:** OpenTrace npm binary cannot strip route prefixes, so NVIDIA and Zen
+are called directly, not through OpenTrace. Only RealLM calls appear in OpenTrace
+UI (`http://localhost:8080`) with `provider=reallm`. To see NVIDIA/Zen in OpenTrace,
+route stripping must be added to OpenTrace or calls must be reported via its API.
 
-Fallback on total refusal: `ladder-buffer:3134 -> ladder-native:3131`, circuit
-breaker 60 s after 2 consecutive refusals, concurrency cap 4 in-flight RealLM
-calls. `ladder-native` binary untouched.
+**Model substitution:** the client's model (`auto`, `swift15-xxs`, or any) is
+replaced with the provider's correct model before the first attempt — no step
+receives `auto` or `swift15-xxs`.
+
+**Circuit breaker:** per-provider, 2 consecutive 404s disable the provider for
+60 s. Breaker state is visible in `/health`.
+
+Fallback on total refusal: `ladder-buffer:3134 -> ladder-native:3131`,
+concurrency cap 4 in-flight calls. `ladder-native` binary untouched.

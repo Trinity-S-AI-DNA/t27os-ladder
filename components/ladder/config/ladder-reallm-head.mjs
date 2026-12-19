@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 // Ladder head rung: ordered provider chain in front of the T27 Ladder.
 //
-// Order (owner instruction): NVIDIA (build.nvidia.com) -> OpenCode Zen (local :3132)
+// Order (owner instruction): NVIDIA (build.nvidia.com) -> OpenCode Zen (opencode.ai/zen/v1)
 // -> RealLM (reactotron). Only when all refuse does the untouched request fall
-// back to ladder-buffer :3134 -> ladder-native :3131 (which itself walks
-// nvidia -> zai -> openrouter -> ollama).
+// back to ladder-buffer :3134 -> ladder-native :3131.
 //
-// Everything passes through this head on :3133, so OpenTrace on :4000 (set as
-// REALLM_UPSTREAM or reached via the NVIDIA/Zen direct legs below) records
-// every call with agent name from X-Trace-Agent.
+// RealLM calls pass through OpenTrace on :4000 (traced). NVIDIA and Zen are
+// called directly (OpenTrace npm binary cannot strip route prefixes, so
+// routing through it doubles the path). All calls are logged here with
+// provider name and X-Trace-Agent.
 //
 // Loopback only. Keys live in the macOS Keychain (service ai.t27.os, accounts
 // nvidia / reallm; env NVIDIA_KEY_ACCOUNT / REALLM_KEY_ACCOUNT override) and
-// are never written to a file or logged. A small circuit breaker stops paying
-// the RealLM timeout on every request after consecutive refusals.
+// are never written to a file or logged.
+//
+// Per-provider circuit breaker: after 2 consecutive 404s on a provider, that
+// provider is disabled for 60 s. The reason is logged to the trace.
+// Model substitution on first attempt: the client's model (auto / swift15-xxs
+// / anything) is replaced with the provider's correct model before sending.
+
 import http from 'node:http'
 import https from 'node:https'
 import { execFileSync } from 'node:child_process'
@@ -26,11 +31,11 @@ const LISTEN_PORT = Number(process.env.REALLM_HEAD_PORT || 3133)
 const FALLBACK_HOST = '127.0.0.1'
 const FALLBACK_PORT = Number(process.env.REALLM_FALLBACK_PORT || 3134)
 
-// Provider chain
-// All traffic goes through OpenTrace on :4000, which routes by path to the
-// real upstreams (nvidia / zen / reallm). OpenTrace records every call.
-const NVIDIA_URL = 'http://127.0.0.1:4000/v1/nvidia/chat/completions'
-const ZEN_URL = 'http://127.0.0.1:4000/v1/zen/chat/completions'
+// Provider chain. NVIDIA and Zen are called directly (OpenTrace cannot strip
+// route prefixes in the released npm binary, so routing through it doubles the
+// path). RealLM goes through OpenTrace :4000 for tracing.
+const NVIDIA_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
+const ZEN_URL = 'https://opencode.ai/zen/v1/chat/completions'
 const REALLM_URL = 'http://127.0.0.1:4000/v1/chat/completions'
 const REALLM_MODEL = 'swift15-xxs'
 const KEY_SERVICE = 'ai.t27.os'
@@ -47,6 +52,8 @@ const STREAM_PER_BYTE_MS = Number(process.env.REALLM_HEADER_PER_BYTE_MS || 0.35)
 const STREAM_CAP_MS = Number(process.env.REALLM_HEADER_CAP_MS || 240000)
 const JSON_HEADER_MS = Number(process.env.REALLM_JSON_TIMEOUT_MS || 240000)
 
+// Per-provider circuit breaker: BREAKER_FAILS consecutive 404s disable the
+// provider for BREAKER_COOLDOWN_MS.
 const BREAKER_FAILS = Number(process.env.REALLM_BREAKER_FAILS || 2)
 const BREAKER_COOLDOWN_MS = Number(process.env.REALLM_BREAKER_COOLDOWN_MS || 60000)
 const FALLBACK_TIMEOUT_MS = Number(process.env.FALLBACK_TIMEOUT_MS || 3600000)
@@ -57,9 +64,14 @@ const stats = {
   refused: 0, fallbacks: 0, breakerSkips: 0, busySkips: 0, startedAt: Date.now(),
 }
 let inFlight = 0
-let breakerFails = 0
-let breakerOpenUntil = 0
 const keyCache = { nvidia: { value: null, at: 0 }, reallm: { value: null, at: 0 } }
+
+// Per-provider breaker state: { fails, openUntil }
+const breaker = {
+  nvidia: { fails: 0, openUntil: 0 },
+  zen: { fails: 0, openUntil: 0 },
+  reallm: { fails: 0, openUntil: 0 },
+}
 
 function log(line) {
   try { appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`) } catch { /* never break a request */ }
@@ -116,19 +128,19 @@ function forwardToFallback(req, res, body) {
   up.end()
 }
 
-// Try one provider. Resolves {ok:true, res} with an http.IncomingMessage to
-// pipe, or {ok:false} on any failure (non-200, timeout, network error).
-function tryProvider(name, url, headers, body, timeoutMs, rewriteModel, resWritable) {
+// Try one provider. The model is ALREADY substituted to the provider's correct
+// model by the caller before this is called. Resolves {ok:true, res} or
+// {ok:false, status, name, error}.
+function tryProvider(name, url, headers, body, timeoutMs, resWritable) {
   return new Promise((resolve) => {
     const isHttps = url.startsWith('https:')
     const mod = isHttps ? https : http
-    const payload = rewriteModel ? Buffer.from(JSON.stringify(rewriteModel)) : body
     const up = mod.request(url, {
       method: 'POST',
       headers: {
         ...headers,
         'content-type': 'application/json',
-        'content-length': String(payload.length),
+        'content-length': String(body.length),
         'accept-encoding': 'identity',
         // OpenTrace consumes this header (never forwarded upstream).
         'x-trace-agent': 'DSH',
@@ -156,7 +168,7 @@ function tryProvider(name, url, headers, body, timeoutMs, rewriteModel, resWrita
       resolve({ ok: false, status: 0, name, error: 'header_timeout' })
     }, timeoutMs)
     up.on('close', () => { if (!settled) { settled = true; clearTimeout(timer) } })
-    up.end(payload)
+    up.end(body)
   })
 }
 
@@ -172,42 +184,63 @@ function respond(res, upRes, resWritable) {
   upRes.on('error', () => res.destroy())
 }
 
+// Substitute the client's model with the provider's correct model before
+// sending. Returns the rewritten body Buffer.
+function substituteModel(rawBody, defaultModel) {
+  let parsed
+  try { parsed = JSON.parse(rawBody.toString('utf8')) } catch { parsed = {} }
+  if (typeof parsed.model === 'string') {
+    parsed.model = defaultModel
+  } else {
+    parsed.model = defaultModel
+  }
+  return Buffer.from(JSON.stringify(parsed))
+}
+
 async function handleChat(req, res, rawBody) {
   let resWritable = true
-  let parsed = null
-  try { parsed = JSON.parse(rawBody.toString('utf8')) } catch { /* forward as-is down the chain */ }
-
-  const wantsStream = parsed && !!parsed.stream
   const now = Date.now()
-  if (now < breakerOpenUntil) {
-    stats.breakerSkips++
-    log(`breaker open (${Math.ceil((breakerOpenUntil - now) / 1000)}s left); fallback`)
-    return forwardToFallback(req, res, rawBody)
-  }
-  if (inFlight >= CONCURRENCY) {
-    stats.busySkips++
-    log(`head busy (${inFlight}/${CONCURRENCY}); fallback`)
-    return forwardToFallback(req, res, rawBody)
-  }
-  inFlight++
-  const t0 = Date.now()
+  let parsed = null
+  try { parsed = JSON.parse(rawBody.toString('utf8')); } catch { /* forward as-is down the chain */ }
+  const wantsStream = parsed && !!parsed.stream
+
+  const clientModel = parsed && typeof parsed.model === 'string' ? parsed.model : '(none)'
+
+  const chain = [
+    { name: 'nvidia', url: NVIDIA_URL, timeout: NVIDIA_HEADER_MS, keyAccount: 'nvidia', defaultModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b' },
+    { name: 'zen', url: ZEN_URL, timeout: ZEN_HEADER_MS, keyAccount: null, defaultModel: 'deepseek-v4.1-flash-free' },
+    { name: 'reallm', url: REALLM_URL, timeout: wantsStream
+        ? Math.min(STREAM_CAP_MS, Math.round(STREAM_BASE_MS + rawBody.length * STREAM_PER_BYTE_MS))
+        : JSON_HEADER_MS, keyAccount: 'reallm', defaultModel: REALLM_MODEL },
+  ]
 
   const baseHeaders = { ...req.headers }
   delete baseHeaders['content-length']
   delete baseHeaders['host']
 
-  const chain = [
-    { name: 'nvidia', url: NVIDIA_URL, timeout: NVIDIA_HEADER_MS, rewrite: null, keyAccount: 'nvidia' },
-    { name: 'zen', url: ZEN_URL, timeout: ZEN_HEADER_MS, rewrite: null, keyAccount: null },
-    { name: 'reallm', url: REALLM_URL, timeout: wantsStream
-        ? Math.min(STREAM_CAP_MS, Math.round(STREAM_BASE_MS + rawBody.length * STREAM_PER_BYTE_MS))
-        : JSON_HEADER_MS,
-      rewrite: parsed ? { ...parsed, model: REALLM_MODEL } : null, keyAccount: 'reallm' },
-  ]
-
   let settled = false
   for (const step of chain) {
     if (settled) break
+
+    // Per-provider breaker: skip if this provider is cooling down
+    const b = breaker[step.name]
+    if (now < b.openUntil) {
+      log(`head=${step.name} breaker open (${Math.ceil((b.openUntil - now) / 1000)}s left); skip`)
+      continue
+    }
+    if (b.fails >= BREAKER_FAILS) {
+      b.openUntil = Date.now() + BREAKER_COOLDOWN_MS
+      b.fails = 0
+      log(`head=${step.name} breaker opened for ${BREAKER_COOLDOWN_MS}ms after ${BREAKER_FAILS} consecutive 404s`)
+      continue
+    }
+
+    if (inFlight >= CONCURRENCY) {
+      stats.busySkips++
+      log(`head busy (${inFlight}/${CONCURRENCY}); fallback`)
+      return forwardToFallback(req, res, rawBody)
+    }
+
     if (step.keyAccount) {
       const key = readKey(step.keyAccount)
       if (!key) {
@@ -218,37 +251,46 @@ async function handleChat(req, res, rawBody) {
     } else {
       delete baseHeaders.authorization
     }
-    const result = await tryProvider(step.name, step.url, baseHeaders, rawBody, step.timeout, step.rewrite, resWritable)
+
+    // Substitute model on FIRST attempt — never send client's model to NVIDIA/Zen
+    const body = substituteModel(rawBody, step.defaultModel)
+    inFlight++
+    const t0 = Date.now()
+
+    const result = await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable)
+
     if (result.ok) {
       settled = true
       inFlight--
+      b.fails = 0
+      b.openUntil = 0
       if (step.name === 'nvidia') stats.nvidia200++
       if (step.name === 'zen') stats.zen200++
       if (step.name === 'reallm') {
         stats.reallm200++
-        breakerFails = 0
-        breakerOpenUntil = 0
       }
       const ttfb = Date.now() - t0
       respond(res, result.res, resWritable)
-      result.res.on('end', () => log(`head=${step.name} status=200 stream=${wantsStream} bytes=${rawBody.length} ttfb=${ttfb}ms total=${Date.now() - t0}ms`))
+      result.res.on('end', () => log(`head=${step.name} status=200 stream=${wantsStream} bytes=${rawBody.length} clientModel=${clientModel} model=${step.defaultModel} ttfb=${ttfb}ms total=${Date.now() - t0}ms`))
       result.res.on('error', () => { log(`head=${step.name} stream error after 200 bytes=${rawBody.length}`); res.destroy() })
       return
     }
-    log(`head=${step.name} refused reason=${result.error || 'http_' + result.status} status=${result.status || 0} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
+
+    // Provider refused. If 404, count toward breaker.
+    if (result.status === 404) {
+      b.fails++
+      log(`head=${step.name} refused http_404 (#${b.fails}) clientModel=${clientModel} model=${step.defaultModel} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
+    } else {
+      log(`head=${step.name} refused reason=${result.error || 'http_' + result.status} status=${result.status || 0} clientModel=${clientModel} model=${step.defaultModel} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
+    }
+    inFlight--
   }
 
   // All providers refused -> fallback to ladder-buffer
   if (!settled) {
     stats.refused++
-    breakerFails++
-    if (breakerFails >= BREAKER_FAILS) {
-      breakerOpenUntil = Date.now() + BREAKER_COOLDOWN_MS
-      breakerFails = 0
-      log(`breaker opened for ${BREAKER_COOLDOWN_MS}ms`)
-    }
     inFlight--
-    log(`head=all refused; fallback to buffer`)
+    log(`head=all refused; fallback to buffer clientModel=${clientModel}`)
     forwardToFallback(req, res, rawBody)
   }
 }
@@ -267,7 +309,12 @@ const server = http.createServer((req, res) => {
       fallback: `${FALLBACK_HOST}:${FALLBACK_PORT}`,
       keyPresent: { nvidia: nvidiaKey, reallm: reallmKey },
       concurrency: CONCURRENCY, inFlight,
-      breaker: { fails: breakerFails, openUntil: breakerOpenUntil || null, cooldownMs: BREAKER_COOLDOWN_MS },
+      breaker: {
+        nvidia: { fails: breaker.nvidia.fails, openUntil: breaker.nvidia.openUntil || null },
+        zen: { fails: breaker.zen.fails, openUntil: breaker.zen.openUntil || null },
+        reallm: { fails: breaker.reallm.fails, openUntil: breaker.reallm.openUntil || null },
+      },
+      cooldownMs: BREAKER_COOLDOWN_MS,
       stats, uptimeMs: Date.now() - stats.startedAt,
     })
     res.writeHead(200, { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)) })

@@ -14,7 +14,7 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 |---|---|---|
 | **Ladder Health** | ✅ Operational | `curl http://127.0.0.1:3131/health` — 4 rungs, nvidia+zai wired |
 | **Z.ai Keys** | ✅ 7/7 working | 6 new keys (ZAI_KEY_1..6) + DSH_ZAI_KEY, all HTTP 200 on `glm-4.5-flash` |
-| **RealLM head chain** | ✅ Live (2026-12-19) | Owner-hosted free rung `https://reallm.reactotron.ru/v1` (model `swift15-xxs`, 204,800 in / 8,192 out) as first head on `127.0.0.1:3133` via `components/ladder/config/ladder-reallm-head.mjs`. Chain: NVIDIA → OpenCode Zen → RealLM, every call proxied through OpenTrace `:4000/v1` (agents identified by `X-Trace-Agent`); fallback `ladder-buffer:3134 -> ladder-native:3131`. `ladder-native` untouched (same PID 789, SHA256 `d6e90ddb...`). Key in Keychain `ai.t27.os/reallm` (value never in a file or log). Evidence: `evidence/reallm-swift15-access-2026-12-18.md`, `evidence/ladder-reallm-head-2026-12-19.md` |
+| **RealLM head chain** | ✅ Live (2026-12-19) | Owner-hosted free rung `https://reallm.reactotron.ru/v1` (model `swift15-xxs`, 204,800 in / 8,192 out) as head on `127.0.0.1:3133` via `components/ladder/config/ladder-reallm-head.mjs`. Chain: NVIDIA → OpenCode Zen → RealLM. NVIDIA and Zen called directly; RealLM through OpenTrace `:4000/v1` for tracing. Agents identified by `X-Trace-Agent`. Fallback `ladder-buffer:3134 -> ladder-native:3131`. `ladder-native` untouched (same PID 789, SHA256 `d6e90ddb...`). Key in Keychain `ai.t27.os/reallm` (value never in a file or log). Evidence: `evidence/reallm-swift15-access-2026-12-18.md`, `evidence/ladder-reallm-head-2026-12-19.md` |
 | **VPS Sync** | ✅ Complete | `/opt/good-time-agency/.env` updated with 6 Z.ai keys, service ready |
 | **SSH Access** | ✅ Working | `root@130.17.9.230` port 22 confirmed, exit status 0 |
 | **Archives** | ✅ Encrypted | 4 plaintext archives encrypted with age (Argon2id, key: `age1jc7u0k5l9ppmvjgnt9z4aum6nvyhtmamyzyplcxfwswdhepkx5zq6ftnsu`), verified by SHA256, plaintext deleted |
@@ -47,7 +47,7 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 `components/ladder/config/ladder-reallm-head.mjs` — loopback head proxy on `127.0.0.1:3133` that walks providers in order:
 
 1. **NVIDIA** `https://integrate.api.nvidia.com/v1/chat/completions` (key `ai.t27.os/nvidia`, Keychain)
-2. **OpenCode Zen** `http://127.0.0.1:3132/v1/chat/completions` (local facade, free models)
+2. **OpenCode Zen** `https://opencode.ai/zen/v1/chat/completions` (called directly, not local Ollama)
 3. **RealLM** `https://reallm.reactotron.ru/v1/chat/completions` (key `ai.t27.os/reallm`, Keychain)
 
 All three are reached **through OpenTrace** on `http://127.0.0.1:4000/v1` (routes: `/v1/nvidia/*`, `/v1/zen/*`, default → reallm). OpenTrace records every call to `~/.trace/trace.db` (bodies redacted via `redact_fields = ["messages"]`) and exposes `http://localhost:8080` UI. Agents identify themselves with the `X-Trace-Agent` header (OpenCode and DSH already set it).
