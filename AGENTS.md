@@ -46,6 +46,13 @@ remote requires owner GO.
 - It walks free rungs only. A paid rung is never selected by the rotation.
 - When every rung fails it answers the honest fail-closed body; never paper
   over a failure with retries that hide it.
+- The chain is DSH -> 3133 (head: NVIDIA -> Zen -> RealLM) -> 3134 (buffer) ->
+  3131 (ladder-native), OpenTrace on 4000, dashboard on 8080. A service is
+  "working" only when every rung it needs answers `/health` — one port is not
+  a check.
+- Never write a check mark without the command output that proves it.
+- Never write to `main` without an explicit owner command; with one, no force
+  and no history rewrite (owner command 2026-12-20).
 - Never delete a `ladder-native.prev-*` file: the chain IS the rollback path.
 - Before any binary swap run the pinned checks (currently a local untracked
   script; the `.t27` lane spec is committed on `ladder-caps/lane` at
