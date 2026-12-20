@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: Apache-2.0
+// specs/provider/agent-provider-chain.t27
+// LLM Provider Chain — ordered failover with cooling, rate limiting,
+// and in-flight leak protection
+// φ² + 1/φ² = 3 | TRINITY
+
+module agent-provider-chain;
+
+use tritype-base::usize;
+use provider-schema::ProviderType;
+use provider-schema::Response;
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+/// Maximum number of providers in the chain
+pub const MAX_PROVIDERS : usize = 8;
+
+/// Circuit breaker opens after this many consecutive failures
+pub const BREAKER_FAIL_THRESHOLD : usize = 3;
+
+/// Breaker cooldown duration in milliseconds
+pub const BREAKER_COOLDOWN_MS : usize = 60000;
+
+/// Immediate failover on 429 — no backoff wait before next provider
+pub const FAILOVER_IMMEDIATE_ON_429 : bool = true;
+
+/// Maximum in-flight requests before busy-fallback
+pub const MAX_IN_FLIGHT : usize = 16;
+
+/// Queue timeout for ladder-native slot in milliseconds
+pub const LADDER_QUEUE_TIMEOUT_MS : usize = 60000;
+
+// ============================================================================
+// Types
+// ============================================================================
+
+/// Provider chain state
+pub const ProviderChainState = enum(u8) {
+    healthy = 0,
+    cooling = 1,
+    failed = 2,
+};
+
+/// Per-provider breaker record
+pub const BreakerRecord = struct {
+    fails : usize,
+    open_until_ms : usize,
+    state : ProviderChainState,
+};
+
+/// Chain result
+pub const ChainResult = struct {
+    success : bool,
+    provider_index : usize,
+    status_code : usize,
+    in_flight_count : usize,
+    error : []u8,
+};
+
+// ============================================================================
+// State
+// ============================================================================
+
+/// Current in-flight request count
+pub var chain_in_flight : usize = 0;
+
+/// Breaker records per provider
+pub var chain_breakers : [MAX_PROVIDERS]BreakerRecord = [
+    BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+    MAX_PROVIDERS
+];
+
+// ============================================================================
+// Functions
+// ============================================================================
+
+/// Check if a provider's breaker is open (cooling down)
+pub fn breaker_is_open(breakers : [MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize) -> bool {
+    var b : BreakerRecord = breakers[index];
+    if (b.state == .cooling && now_ms < b.open_until_ms) {
+        return true
+    }
+    if (b.state == .failed) {
+        return true
+    }
+    return false
+}
+
+/// Record a failure for a provider — opens breaker on threshold
+pub fn breaker_record_failure(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize) -> bool {
+    var b : BreakerRecord = breakers[index];
+    b.fails = b.fails + 1;
+    if (b.fails >= BREAKER_FAIL_THRESHOLD) {
+        b.state = .cooling;
+        b.open_until_ms = now_ms + BREAKER_COOLDOWN_MS;
+        return true  // breaker opened
+    }
+    breakers[index] = b;
+    return false  // breaker not yet opened
+}
+
+/// Record a success — resets breaker
+pub fn breaker_record_success(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize) {
+    breakers[index] = BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+}
+
+/// Check in-flight limit — returns true if at capacity
+pub fn chain_is_at_capacity(current_in_flight : usize) -> bool {
+    return current_in_flight >= MAX_IN_FLIGHT
+}
+
+/// Increment in-flight counter
+pub fn chain_inflight_inc(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize) -> bool {
+    if (chain_in_flight >= MAX_IN_FLIGHT) {
+        return false  // at capacity, do not increment
+    }
+    chain_in_flight = chain_in_flight + 1;
+    return true
+}
+
+/// Decrement in-flight counter (always paired with inc)
+pub fn chain_inflight_dec() {
+    if (chain_in_flight > 0) {
+        chain_in_flight = chain_in_flight - 1;
+    }
+}
+
+/// Process a 429 rate-limit response — immediate failover, increment breaker
+pub fn chain_handle_429(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize) -> bool {
+    var opened : bool = breaker_record_failure(breakers, index, now_ms);
+    // No backoff wait — immediate transition to next provider
+    return opened
+}
+
+/// Process a 404/401 — permanent failure, mark provider as failed
+pub fn chain_handle_permanent_failure(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize) {
+    breakers[index] = BreakerRecord{ fails = BREAKER_FAIL_THRESHOLD, open_until_ms = 0, state = .failed };
+}
+
+/// Process a successful response — reset breaker and decrement in-flight
+pub fn chain_handle_success(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize) {
+    breaker_record_success(breakers, index);
+    chain_inflight_dec();
+}
+
+// ============================================================================
+// Tests
+// ============================================================================
+
+test "breaker_opens_after_threshold_failures" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    var now_ms : usize = 1000;
+
+    // First two failures — breaker not yet open
+    var opened1 : bool = breaker_record_failure(&breakers, 0, now_ms);
+    assert(!opened1);
+    assert(breakers[0].fails == 1);
+    assert(breakers[0].state == .healthy);
+
+    var opened2 : bool = breaker_record_failure(&breakers, 0, now_ms);
+    assert(!opened2);
+    assert(breakers[0].fails == 2);
+    assert(breakers[0].state == .healthy);
+
+    // Third failure — breaker opens
+    var opened3 : bool = breaker_record_failure(&breakers, 0, now_ms);
+    assert(opened3);
+    assert(breakers[0].state == .cooling);
+    assert(breakers[0].open_until_ms == now_ms + BREAKER_COOLDOWN_MS);
+}
+
+test "breaker_is_open_during_cooldown" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    var now_ms : usize = 1000;
+
+    breaker_record_failure(&breakers, 0, now_ms);
+    breaker_record_failure(&breakers, 0, now_ms);
+    breaker_record_failure(&breakers, 0, now_ms);
+
+    // During cooldown — open
+    assert(breaker_is_open(breakers, 0, now_ms + 1000));
+    assert(breaker_is_open(breakers, 0, now_ms + BREAKER_COOLDOWN_MS - 1));
+
+    // After cooldown — not open
+    assert(!breaker_is_open(breakers, 0, now_ms + BREAKER_COOLDOWN_MS));
+}
+
+test "chain_inflight_inc_dec_balanced" {
+    assert(chain_in_flight == 0);
+
+    var ok1 : bool = chain_inflight_inc(&chain_breakers, 0);
+    assert(ok1);
+    assert(chain_in_flight == 1);
+
+    var ok2 : bool = chain_inflight_inc(&chain_breakers, 1);
+    assert(ok2);
+    assert(chain_in_flight == 2);
+
+    chain_inflight_dec();
+    assert(chain_in_flight == 1);
+
+    chain_inflight_dec();
+    assert(chain_in_flight == 0);
+}
+
+test "chain_inflight_rejects_at_capacity" {
+    chain_in_flight = 0;
+    var i : usize = 0;
+    while (i < MAX_IN_FLIGHT) {
+        assert(chain_inflight_inc(&chain_breakers, 0));
+        i = i + 1;
+    }
+    assert(chain_in_flight == MAX_IN_FLIGHT);
+
+    // At capacity — next inc should fail
+    assert(!chain_inflight_inc(&chain_breakers, 0));
+    assert(chain_in_flight == MAX_IN_FLIGHT);
+
+    // Decrement and retry — should succeed again
+    chain_inflight_dec();
+    assert(chain_inflight_inc(&chain_breakers, 0));
+    assert(chain_in_flight == MAX_IN_FLIGHT);
+}
+
+test "chain_handle_429_immediate_failover" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    var now_ms : usize = 5000;
+
+    var opened : bool = chain_handle_429(&breakers, 0, now_ms);
+    assert(opened == false);  // first failure, not yet threshold
+    assert(breakers[0].fails == 1);
+    assert(breakers[0].state == .healthy);
+
+    // Second failure
+    var opened2 : bool = chain_handle_429(&breakers, 0, now_ms);
+    assert(opened2 == false);
+    assert(breakers[0].fails == 2);
+
+    // Third failure — breaker opens, immediate failover (no wait)
+    var opened3 : bool = chain_handle_429(&breakers, 0, now_ms);
+    assert(opened3 == true);
+    assert(breakers[0].state == .cooling);
+}
+
+test "chain_handle_success_resets_breaker" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    var now_ms : usize = 1000;
+
+    // Fail twice
+    breaker_record_failure(&breakers, 0, now_ms);
+    breaker_record_failure(&breakers, 0, now_ms);
+    assert(breakers[0].fails == 2);
+
+    // Success resets
+    chain_handle_success(&breakers, 0);
+    assert(breakers[0].fails == 0);
+    assert(breakers[0].state == .healthy);
+    assert(breakers[0].open_until_ms == 0);
+}
+
+test "chain_handle_permanent_failure_marks_failed" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+
+    chain_handle_permanent_failure(&breakers, 0);
+    assert(breakers[0].state == .failed);
+    assert(breaker_is_open(breakers, 0, 999999));
+}
+
+// ============================================================================
+// Invariants
+// ============================================================================
+
+invariant in_flight_never_negative {
+    // In-flight counter must never be negative
+    @compileAssert(chain_in_flight >= 0);
+}
+
+invariant in_flight_never_exceeds_max {
+    // In-flight counter must never exceed MAX_IN_FLIGHT
+    @compileAssert(chain_in_flight <= MAX_IN_FLIGHT);
+}
+
+invariant breaker_fails_bounded {
+    // Breaker fails counter must not exceed threshold when in failed state
+    @compileAssert(forall(i : usize, 0..MAX_PROVIDERS,
+        chain_breakers[i].state == .failed ==> chain_breakers[i].fails >= BREAKER_FAIL_THRESHOLD));
+}
+
+// ============================================================================
+// Benchmarks
+// ============================================================================
+
+bench "breaker_check_latency" {
+    // Measure: cycles for breaker_is_open check
+    // Target: < 50 cycles
+    @setEvalBranchQuota(10000);
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    breaker_record_failure(&breakers, 0, 1000);
+    breaker_record_failure(&breakers, 0, 1000);
+    breaker_record_failure(&breakers, 0, 1000);
+    var result : bool = breaker_is_open(breakers, 0, 2000);
+    _ = result;
+}
+
+bench "inflight_inc_dec_latency" {
+    // Measure: cycles for inflight inc/dec pair
+    // Target: < 100 cycles
+    @setEvalBranchQuota(10000);
+    chain_in_flight = 0;
+    for (0..1000) |_| {
+        chain_inflight_inc(&chain_breakers, 0);
+        chain_inflight_dec();
+    }
+    _ = chain_in_flight;
+}
