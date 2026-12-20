@@ -44,6 +44,12 @@ pub const MAX_IN_FLIGHT : usize = 16;
 /// Queue timeout for ladder-native slot in milliseconds
 pub const LADDER_QUEUE_TIMEOUT_MS : usize = 60000;
 
+/// Maximum simultaneous ladder-native slot holders
+pub const LADDER_NATIVE_CONCURRENCY : usize = 4;
+
+/// Maximum requests waiting in the bounded ladder-native slot queue
+pub const LADDER_NATIVE_QUEUE_MAX : usize = 64;
+
 /// Number of NVIDIA API keys in the rotation pool
 pub const KEY_POOL_SIZE : usize = 8;
 
@@ -126,6 +132,20 @@ pub var key_current_index : usize = 0;
 
 /// Current in-flight request count
 pub var chain_in_flight : usize = 0;
+
+/// Ladder-native slots currently held (0..LADDER_NATIVE_CONCURRENCY)
+pub var ladder_slots_in_use : usize = 0;
+
+/// Requests currently waiting for a ladder-native slot (0..LADDER_NATIVE_QUEUE_MAX)
+pub var ladder_slots_waiting : usize = 0;
+
+/// Cumulative slot grants (direct acquire + queued grant).
+/// Pairing law: granted_total == released_total + in_use.
+pub var ladder_slots_granted_total : usize = 0;
+
+/// Cumulative slot releases (one per grant).
+/// Pairing law: released_total == granted_total - in_use.
+pub var ladder_slots_released_total : usize = 0;
 
 /// Breaker records per provider
 pub var chain_breakers : [MAX_PROVIDERS]BreakerRecord = [
@@ -243,6 +263,60 @@ pub fn chain_handle_permanent_failure(breakers : *[MAX_PROVIDERS]BreakerRecord, 
 pub fn chain_handle_success(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize) {
     breaker_record_success(breakers, index);
     chain_inflight_dec();
+}
+
+// ============================================================================
+// Ladder-native slot queue
+// ----------------------------------------------------------------------------
+// Mirrors the ladder-native gate in ladder-reallm.mjs (concurrency 4, bounded
+// wait queue 64). Law fixed 2026-12-20: a waiter that is granted a slot is
+// counted exactly ONCE (the old code incremented in the grant and again in the
+// waiter's resolve, leaking one slot per queued request and wedging the queue
+// at the cap with 503 "ladder head queue unavailable"), and a release never
+// takes a counter below zero.
+// ============================================================================
+
+/// Take a ladder-native slot without waiting. Returns false at capacity;
+/// a refused acquire does not touch any counter.
+pub fn ladder_slot_acquire_now() -> bool {
+    if (ladder_slots_in_use >= LADDER_NATIVE_CONCURRENCY) {
+        return false
+    }
+    ladder_slots_in_use = ladder_slots_in_use + 1;
+    ladder_slots_granted_total = ladder_slots_granted_total + 1;
+    return true
+}
+
+/// Enqueue one request waiting for a ladder-native slot. Returns false when
+/// the bounded queue is full (queue_overflow); counters are unchanged on refusal.
+pub fn ladder_slot_enqueue() -> bool {
+    if (ladder_slots_waiting >= LADDER_NATIVE_QUEUE_MAX) {
+        return false
+    }
+    ladder_slots_waiting = ladder_slots_waiting + 1;
+    return true
+}
+
+/// Grant one queued waiter a slot. This is the ONLY place a waiter's slot is
+/// counted (one ++ per grant; the waiter's resolve must not increment again).
+/// Returns false and leaves all counters unchanged when no grant is possible.
+pub fn ladder_slot_grant() -> bool {
+    if (ladder_slots_waiting == 0 || ladder_slots_in_use >= LADDER_NATIVE_CONCURRENCY) {
+        return false
+    }
+    ladder_slots_waiting = ladder_slots_waiting - 1;
+    ladder_slots_in_use = ladder_slots_in_use + 1;
+    ladder_slots_granted_total = ladder_slots_granted_total + 1;
+    return true
+}
+
+/// Release one held slot (the -- paired with acquire_now/grant). Clamped at
+/// zero: an extra release with no held slot is a no-op and counts nothing.
+pub fn ladder_slot_release() {
+    if (ladder_slots_in_use > 0) {
+        ladder_slots_in_use = ladder_slots_in_use - 1;
+        ladder_slots_released_total = ladder_slots_released_total + 1;
+    }
 }
 
 /// Select the next healthy key from the rotation pool using round-robin.
@@ -606,6 +680,109 @@ test "retry_after_on_total_failure_expired_cooling_not_counted" {
     assert(result == 0);
 }
 
+test "slot_counters_never_negative_after_extra_release" {
+    ladder_slots_in_use = 0;
+    ladder_slots_waiting = 0;
+    ladder_slots_granted_total = 0;
+    ladder_slots_released_total = 0;
+
+    // Release with nothing held — clamped at zero, no underflow, no phantom release.
+    ladder_slot_release();
+    assert(ladder_slots_in_use == 0);
+    assert(ladder_slots_released_total == 0);
+    ladder_slot_release();
+    assert(ladder_slots_in_use == 0);
+    assert(ladder_slots_released_total == 0);
+
+    // One acquire, two releases — the second release is a no-op, not a wrap.
+    assert(ladder_slot_acquire_now());
+    assert(ladder_slots_in_use == 1);
+    ladder_slot_release();
+    assert(ladder_slots_in_use == 0);
+    ladder_slot_release();
+    assert(ladder_slots_in_use == 0);
+    assert(ladder_slots_granted_total == 1);
+    assert(ladder_slots_released_total == 1);
+    assert(ladder_slots_granted_total == ladder_slots_released_total + ladder_slots_in_use);
+}
+
+test "slot_counters_inc_dec_paired_under_load" {
+    ladder_slots_in_use = 0;
+    ladder_slots_waiting = 0;
+    ladder_slots_granted_total = 0;
+    ladder_slots_released_total = 0;
+
+    // Fill every slot: each successful acquire increments exactly once.
+    var i : usize = 0;
+    while (i < LADDER_NATIVE_CONCURRENCY) {
+        assert(ladder_slot_acquire_now());
+        assert(ladder_slots_in_use == i + 1);
+        i = i + 1;
+    }
+    // At capacity the acquire is refused and the counter stays put.
+    assert(!ladder_slot_acquire_now());
+    assert(ladder_slots_in_use == LADDER_NATIVE_CONCURRENCY);
+
+    // Fill the bounded wait queue; overflow is refused without a partial ++.
+    var j : usize = 0;
+    while (j < LADDER_NATIVE_QUEUE_MAX) {
+        assert(ladder_slot_enqueue());
+        j = j + 1;
+    }
+    assert(!ladder_slot_enqueue());
+    assert(ladder_slots_waiting == LADDER_NATIVE_QUEUE_MAX);
+
+    // Grant is refused while all slots are held and leaves every counter intact.
+    var in_use_before : usize = ladder_slots_in_use;
+    var waiting_before : usize = ladder_slots_waiting;
+    var granted_before : usize = ladder_slots_granted_total;
+    assert(!ladder_slot_grant());
+    assert(ladder_slots_in_use == in_use_before);
+    assert(ladder_slots_waiting == waiting_before);
+    assert(ladder_slots_granted_total == granted_before);
+
+    // Drain the queue one waiter at a time: release exactly one slot, then
+    // grant exactly one waiter. The slot count stays at capacity and never
+    // drifts (the 2026-12-20 regression counted a granted waiter twice and
+    // left the gate permanently at the cap).
+    var k : usize = 0;
+    while (k < LADDER_NATIVE_QUEUE_MAX) {
+        var waiting_was : usize = ladder_slots_waiting;
+        ladder_slot_release();
+        assert(ladder_slots_in_use == LADDER_NATIVE_CONCURRENCY - 1);
+        assert(ladder_slot_grant());
+        assert(ladder_slots_in_use == LADDER_NATIVE_CONCURRENCY);
+        assert(ladder_slots_waiting == waiting_was - 1);
+        assert(ladder_slots_granted_total == ladder_slots_released_total + ladder_slots_in_use);
+        k = k + 1;
+    }
+    assert(ladder_slots_waiting == 0);
+    assert(!ladder_slot_grant());
+
+    // Release the remaining held slots: counters return to zero, totals match.
+    var m : usize = 0;
+    while (m < LADDER_NATIVE_CONCURRENCY) {
+        ladder_slot_release();
+        m = m + 1;
+    }
+    assert(ladder_slots_in_use == 0);
+    assert(ladder_slots_waiting == 0);
+    assert(ladder_slots_granted_total == ladder_slots_released_total);
+
+    // Paired workout: 1000 acquire/release pairs leave the counter at 0.
+    var n : usize = 0;
+    while (n < 1000) {
+        assert(ladder_slot_acquire_now());
+        assert(ladder_slots_in_use == 1);
+        ladder_slot_release();
+        assert(ladder_slots_in_use == 0);
+        n = n + 1;
+    }
+    assert(ladder_slots_in_use == 0);
+    assert(ladder_slots_waiting == 0);
+    assert(ladder_slots_granted_total == ladder_slots_released_total + ladder_slots_in_use);
+}
+
 // ============================================================================
 // Invariants
 // ============================================================================
@@ -618,6 +795,22 @@ invariant in_flight_never_negative {
 invariant in_flight_never_exceeds_max {
     // In-flight counter must never exceed MAX_IN_FLIGHT
     @compileAssert(chain_in_flight <= MAX_IN_FLIGHT);
+}
+
+invariant slot_counters_never_negative {
+    // Slot counters are unsigned and clamped: a release at zero is a no-op,
+    // never a wrap below zero, and neither counter exceeds its bound.
+    @compileAssert(ladder_slots_in_use >= 0);
+    @compileAssert(ladder_slots_in_use <= LADDER_NATIVE_CONCURRENCY);
+    @compileAssert(ladder_slots_waiting >= 0);
+    @compileAssert(ladder_slots_waiting <= LADDER_NATIVE_QUEUE_MAX);
+}
+
+invariant slot_inc_dec_paired {
+    // Every ++ has its --: slots granted == slots released + slots in use.
+    // A double ++ on a queued grant or an unpaired -- breaks this equality.
+    @compileAssert(ladder_slots_granted_total == ladder_slots_released_total + ladder_slots_in_use);
+    @compileAssert(ladder_slots_released_total <= ladder_slots_granted_total);
 }
 
 invariant breaker_fails_bounded {
