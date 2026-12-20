@@ -20,11 +20,17 @@ pub const MAX_PROVIDERS : usize = 8;
 /// Circuit breaker opens after this many consecutive failures
 pub const BREAKER_FAIL_THRESHOLD : usize = 3;
 
-/// Breaker cooldown duration in milliseconds
+/// Breaker cooldown duration in milliseconds (default when no Retry-After header)
 pub const BREAKER_COOLDOWN_MS : usize = 60000;
+
+/// HTTP header name carrying provider-requested retry delay
+pub const RETRY_AFTER_HEADER : []const u8 = "retry-after";
 
 /// Immediate failover on 429 — no backoff wait before next provider
 pub const FAILOVER_IMMEDIATE_ON_429 : bool = true;
+
+/// Provider-level rate limit (shared across all models of one provider)
+pub const PROVIDER_LEVEL_LIMIT : bool = true;
 
 /// Maximum in-flight requests before busy-fallback
 pub const MAX_IN_FLIGHT : usize = 16;
@@ -63,6 +69,7 @@ pub const ProviderChainState = enum(u8) {
 pub const BreakerRecord = struct {
     fails : usize,
     open_until_ms : usize,
+    retry_after_ms : usize,
     state : ProviderChainState,
 };
 
@@ -72,6 +79,7 @@ pub const ChainResult = struct {
     provider_index : usize,
     status_code : usize,
     in_flight_count : usize,
+    retry_after_ms : usize,
     error : []u8,
 };
 
