@@ -196,7 +196,22 @@ async function forwardToFallback(req, res, body, clientModel) {
     const attemptStart = Date.now()
 
     // Acquire slot in ladder-native queue
-    await acquireLadderNativeSlot()
+    let slotAcquired = false
+    try {
+      await acquireLadderNativeSlot()
+      slotAcquired = true
+    } catch (e) {
+      // queue_timeout or queue_overflow — cannot reach buffer either
+      log(`head=fallback queue slot unavailable: ${(e && (e.code || e.message)) || e}; giving up`)
+      if (!res.headersSent) {
+        const payload = Buffer.from(JSON.stringify({
+          error: { message: `ladder head queue unavailable`, type: 'queue_unavailable' },
+        }))
+        res.writeHead(503, { 'content-type': 'application/json', 'content-length': String(payload.length) })
+        res.end(payload)
+      }
+      return
+    }
     try {
       const result = await new Promise((resolve, reject) => {
         const up = http.request({
@@ -268,7 +283,7 @@ async function forwardToFallback(req, res, body, clientModel) {
       }
       return
     } finally {
-      releaseLadderNativeSlot()
+      if (slotAcquired) releaseLadderNativeSlot()
     }
   }
 
@@ -363,7 +378,7 @@ function tryProvider(name, url, headers, body, timeoutMs, resWritable, requested
         }
         resolve({ ok: true, body: buffered, name })
       })
-      upRes.on('error', () => res.destroy())
+      upRes.on('error', () => { /* upstream stream error; client response handled in handleChat */ })
     })
     let settled = false
     up.on('error', (e) => {
@@ -552,6 +567,7 @@ async function handleChat(req, res, rawBody) {
     if (inFlight >= CONCURRENCY) {
       stats.busySkips++
       log(`head busy (${inFlight}/${CONCURRENCY}); fallback`)
+      inFlight--
       return forwardToFallback(req, res, rawBody, clientModel)
     }
 
@@ -578,12 +594,20 @@ async function handleChat(req, res, rawBody) {
     const tryProviderWithQueue = async (stepResult) => {
       if (step.name === 'reallm') {
         // Ladder-native calls go through queue
-        await acquireLadderNativeSlot()
+        let slotAcquired = false
+        try {
+          await acquireLadderNativeSlot()
+          slotAcquired = true
+        } catch (e) {
+          // queue_timeout or queue_overflow — treat as provider refusal
+          log(`head=reallm queue slot unavailable: ${(e && (e.code || e.message)) || e}; treating as refusal`)
+          return { ok: false, status: 0, name: 'reallm', error: String(e && (e.code || e.message)) || 'queue_unavailable' }
+        }
         try {
           const result = await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable, step.defaultModel, cacheable, ck, clientModel, messages, temperature, maxTokens)
           return result
         } finally {
-          releaseLadderNativeSlot()
+          if (slotAcquired) releaseLadderNativeSlot()
         }
       } else {
         return await tryProvider(step.name, step.url, baseHeaders, body, step.timeout, resWritable, step.defaultModel, cacheable, ck, clientModel, messages, temperature, maxTokens)
@@ -618,12 +642,14 @@ async function handleChat(req, res, rawBody) {
       return
     }
 
-    // Provider refused. 429: exponential backoff before next provider.
+    // Provider refused.
     if (result.status === 429) {
       b.fails++
-      const backoffMs = Math.min(RETRY_BASE_MS * Math.pow(2, b.fails - 1), RETRY_CAP_MS)
-      log(`head=${step.name} refused http_429 rate_limit model=${step.defaultModel} retryAfter=${result.retryAfterMs}ms backoff=${backoffMs}ms; wait then try next`)
-      await new Promise(resolve => setTimeout(resolve, backoffMs))
+      // Immediate failover to next provider — no waiting on a rate-limited model.
+      // Circuit breaker (b.fails >= BREAKER_FAILS) still opens cooldown after
+      // consecutive failures, so a persistently rate-limited model is taken off
+      // the route for BREAKER_COOLDOWN_MS.
+      log(`head=${step.name} refused http_429 rate_limit model=${step.defaultModel} retryAfter=${result.retryAfterMs}ms; immediate next provider (no wait)`)
     } else if (result.status === 404) {
       b.fails++
       log(`head=${step.name} refused http_404 (#${b.fails}) clientModel=${clientModel} model=${step.defaultModel} bytes=${rawBody.length} ${Date.now() - t0}ms; try next`)
