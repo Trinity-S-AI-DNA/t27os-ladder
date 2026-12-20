@@ -9,12 +9,12 @@
 
 | Key | Source | Email/Comment | Models Tested | HTTP Status | Evidence |
 |---|---|---|---|---|---|
-| ZAI_KEY_1 | darley-21@hotmail.com | darley-21@hotmail.com | glm-4.5-flash | 200 | ✅ |
-| ZAI_KEY_2 | circlecool.20@hotmail.com | circlecool.20@hotmail.com | glm-4.5-flash, glm-4.7-flash | 200 | ✅ |
-| ZAI_KEY_3 | auaavroo0312@hotmail.com | auaavroo0312@hotmail.com | glm-4.5-flash | 200 | ✅ |
-| ZAI_KEY_4 | alea.iacta.est0522@gmail.com | alea.iacta.est0522@gmail.com | glm-4.5-flash | 200 | ✅ |
-| ZAI_KEY_5 | ddlckyyu508@hotmail.com | ddlckyyu508@hotmail.com | glm-4.5-flash | 200 | ✅ |
-| ZAI_KEY_6 | vhhivmduyb7307@hotmail.com | vhhivmduyb7307@hotmail.com | glm-4.5-flash, glm-4.7-flash | 200 | ✅ |
+| ZAI_KEY_1 | <masked> | <masked> | glm-4.5-flash | 200 | ✅ |
+| ZAI_KEY_2 | <masked> | <masked> | glm-4.5-flash, glm-4.7-flash | 200 | ✅ |
+| ZAI_KEY_3 | <masked> | <masked> | glm-4.5-flash | 200 | ✅ |
+| ZAI_KEY_4 | <masked> | <masked> | glm-4.5-flash | 200 | ✅ |
+| ZAI_KEY_5 | <masked> | <masked> | glm-4.5-flash | 200 | ✅ |
+| ZAI_KEY_6 | <masked> | <masked> | glm-4.5-flash, glm-4.7-flash | 200 | ✅ |
 | DSH_ZAI_KEY | DSH integration | existing | glm-4.5-flash | 200 | ✅ |
 
 **Total:** 7/7 keys working (100%)  

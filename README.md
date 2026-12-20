@@ -8,9 +8,61 @@ Canonical repository (GitHub: `gHashTag/t27os-ladder`). Pushing and merging
 require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 (GODMODE ON, GO list included).
 
-**OpenTrace dashboard:** [OpenTrace](http://localhost:8080/) — local trace UI
-for the ladder chain (OpenAI-compatible proxy on `http://127.0.0.1:4000/v1`,
-trace DB `~/.trace/trace.db`; loopback only).
+## OpenTrace — trace proxy and dashboard (требует поиска реализации)
+
+OpenTrace ожидается как внешний сервер, не входящий в этот репозиторий. По данным кода:
+
+| Port | Service | Источник |
+|------|---------|----------|
+| `4000` | OpenTrace API | `servers/ladder_reallm_head.py`, `scripts/up.sh` |
+| `8080` | OpenTrace UI dashboard | упомянут в документации, не найден в репо |
+| `~/.trace/trace.db` | Trace DB | `servers/ladder_reallm_head.py` |
+
+**Статус:** реализация OpenTrace не найдена ни в `servers/`, ни в `components/`, ни в `~/t27` (проверено агентом). Перед запуском `make up` необходимо:
+1. Найти OpenTrace-сервер (в T27OS.app, в `~/t27`, или в другом репозитории).
+2. Положить его в `servers/opentrace` или запустить отдельно на `127.0.0.1:4000`.
+3. Убедиться, что `curl http://127.0.0.1:4000/` отвечает.
+
+Все сервисы слушают только на `127.0.0.1` (loopback only).
+
+### Порты (loopback 127.0.0.1 только)
+
+| Port | Service |
+|------|---------|
+| `4000` | OpenTrace API (не найден в репо) |
+| `3131` | ladder-native |
+| `3133` | ladder head (NVIDIA → Zen → RealLM) |
+| `3134` | ladder buffer |
+| `3135` | watchdog |
+
+### Make targets
+
+| Target | Command | What it does |
+|--------|---------|--------------|
+| `make help` | `make help` | Print all available targets |
+| `make release-check` | `make release-check` | Приёмочный тест: .t27 specs, vault, ladder-native, серверы |
+| `make up` | `make up` | Запуск сервисов (требует OpenTrace на :4000) |
+| `make down` | `make down` | Остановка сервисов по PID-файлам |
+| `make health` | `make health` | `curl /health` на каждый сервис |
+
+### Полная последовательность запуска
+
+```bash
+# 1. Найти и запустить OpenTrace на 127.0.0.1:4000 (требуется поиск реализации)
+# 2. Подготовить vault-файл: ~/.t27-vault/llm.env (права 0600)
+# 3. Запустить все сервисы
+make up
+
+# 4. Проверить здоровье
+make health
+
+# 5. Остановить всё
+make down
+```
+
+`down.sh` проверяет имя процесса перед `kill` — никогда не завершит unrelated процесс.
+
+**Важно:** `make up` не стартует, если OpenTrace не отвечает на `:4000`. Реализация OpenTrace должна быть найдена и размещена в `servers/opentrace` или запущена отдельно до вызова `make up`.
 
 ## Current Status (2026-12-18)
 
@@ -27,12 +79,12 @@ trace DB `~/.trace/trace.db`; loopback only).
 
 - **Endpoint:** `https://open.bigmodel.cn/api/paas/v4/chat/completions`
 - **Working keys (6 new + 1 existing):**
-  - `ZAI_KEY_1` — darley-21@hotmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_2` — circlecool.20@hotmail.com — glm-4.5-flash + glm-4.7-flash ✅
-  - `ZAI_KEY_3` — auaavroo0312@hotmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_4` — alea.iacta.est0522@gmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_5` — ddlckyyu508@hotmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_6` — vhhivmduyb7307@hotmail.com — glm-4.5-flash + glm-4.7-flash ✅
+  - `ZAI_KEY_1` — glm-4.5-flash ✅
+  - `ZAI_KEY_2` — glm-4.5-flash + glm-4.7-flash ✅
+  - `ZAI_KEY_3` — glm-4.5-flash ✅
+  - `ZAI_KEY_4` — glm-4.5-flash ✅
+  - `ZAI_KEY_5` — glm-4.5-flash ✅
+  - `ZAI_KEY_6` — glm-4.5-flash + glm-4.7-flash ✅
   - `DSH_ZAI_KEY` — existing — glm-4.5-flash ✅
 - **Ladder config:** 7 keys loaded in zai rung, `probe: ok`, `wired: true`
 - **Models tested:** `glm-4.5-flash` (all 7), `glm-4.7-flash` (keys 2, 6), `glm-5.3-flash` (via ladder auto)
