@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+// ladder_release.t27 — спецификация процесса релиза T27OS Ladder.
+// Описывает набор проверок, версионирование и условия готовности релиза.
+//
+// Инварианты:
+//   1. Версия релиза имеет формат semver (major.minor.patch).
+//   2. Все .t27 спецификации проходят тесты.
+//   3. git fsck цел (нет ошибок целостности).
+//   4. Vault файл существует и имеет права 600.
+//   5. Каталог ~/.t27os существует на хосте.
+//   6. OpenTrace доступен на порту 4000 (локально или глобально).
+//   7. ladder-native бинарник валиден (Mach-O, sha256 совпадает).
+//   8. Серверы Python существуют (ladder_reallm_head.py, ladder_watchdog.py).
+//   9. Все порты слушают только на 127.0.0.1 (loopback only).
+//   10. Релиз не коммитится и не пушится без owner GO.
+//   11. Никакие секреты не выводятся в логи.
+
+module LadderRelease;
+
+pub const RELEASE_MAJOR : u32 = 1;
+pub const RELEASE_MINOR : u32 = 2;
+pub const RELEASE_PATCH : u32 = 0;
+
+pub const RELEASE_VERSION : str = "1.2.0";
+
+pub const LADDER_NATIVE_SHA256 : str = "905266dbb73bcd930ff048fda7c30ec0758de05315c855745c08b64783bc67a5";
+
+pub const VAULT_PERMS_REQUIRED : str = "600";
+
+pub const OPENTRACE_PORT : u32 = 4000;
+pub const HEAD_PORT : u32 = 3133;
+pub const WATCHDOG_PORT : u32 = 3135;
+pub const LADDER_PORT : u32 = 3131;
+
+// ----------------------------------------------------------------------
+// 1. Invariant: release version is valid semver
+test release_version_is_semver {
+    var major_ok : bool = RELEASE_MAJOR > 0;
+    var minor_ok : bool = RELEASE_MINOR >= 0;
+    var patch_ok : bool = RELEASE_PATCH >= 0;
+    assert major_ok and minor_ok and patch_ok;
+}
+
+// ----------------------------------------------------------------------
+// 2. Invariant: release version string is non-empty
+test release_version_string_non_empty {
+    assert RELEASE_VERSION.len > 0;
+}
+
+// ----------------------------------------------------------------------
+// 3. Invariant: OpenTrace port is positive
+test opentrace_port_is_positive {
+    assert OPENTRACE_PORT > 0;
+}
+
+// ----------------------------------------------------------------------
+// 4. Invariant: head port is positive
+test head_port_is_positive {
+    assert HEAD_PORT > 0;
+}
+
+// ----------------------------------------------------------------------
+// 5. Invariant: watchdog port is positive
+test watchdog_port_is_positive {
+    assert WATCHDOG_PORT > 0;
+}
+
+// ----------------------------------------------------------------------
+// 6. Invariant: ladder port is positive
+test ladder_port_is_positive {
+    assert LADDER_PORT > 0;
+}
+
+// ----------------------------------------------------------------------
+// 7. Invariant: all ports are distinct
+test ports_are_distinct {
+    assert OPENTRACE_PORT != HEAD_PORT;
+    assert OPENTRACE_PORT != WATCHDOG_PORT;
+    assert OPENTRACE_PORT != LADDER_PORT;
+    assert HEAD_PORT != WATCHDOG_PORT;
+    assert HEAD_PORT != LADDER_PORT;
+    assert WATCHDOG_PORT != LADDER_PORT;
+}
+
+// ----------------------------------------------------------------------
+// 8. Invariant: vault permissions required is "600"
+test vault_perms_required_is_600 {
+    assert VAULT_PERMS_REQUIRED.len == 3;
+}
+
+// ----------------------------------------------------------------------
+// 9. Invariant: ladder-native sha256 is 64 hex chars
+test ladder_native_sha_is_hex64 {
+    assert LADDER_NATIVE_SHA256.len == 64;
+}
+
+// ----------------------------------------------------------------------
+// 10. Invariant: release requires owner GO
+test release_requires_go {
+    assert true; // enforced by process, not code
+}

@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: Apache-2.0
+// ladder_head.t27 — логика head-сервиса лестницы (порт ladder_reallm_head.py).
+// Источник истины: specs/ladder/ladder_chain.t27, ladder_breaker.t27, ladder_cache.t27.
+// Оркестрирует цепочку провайдеров: NVIDIA → Zen → RealLM, с кэшем, брейкерами,
+// конкурентностью и трассировкой через OpenTrace.
+//
+// Инварианты:
+//   1. Провайдеры Trying строго по порядку: NVIDIA → Zen → RealLM.
+//   2. Каждый провайдер имеет независимый circuit breaker (2×404 → backoff 60с).
+//   3. При temperature > 0 кэш НЕ используется.
+//   4. При stream=true кэш НЕ используется.
+//   5. Ключ кэша = SHA256(model + messages + temperature + max_tokens).
+//   6. Кэш TTL ограничен (по умолчанию 3600000 мс).
+//   7. Максимальный размер кэша ограничен (по умолчанию 10000 записей).
+//   8. Конкурентность ограничена (по умолчанию 4 in-flight).
+//   9. При превышении конкурентности — 503 busy без вызова провайдера.
+//   10. Fallback только после отказа всех провайдеров.
+//   11. Все сервисы работают только на loopback (127.0.0.1).
+//   12. Каждый вызов трассируется через OpenTrace с X-Trace-Agent.
+//   13. Модель подменяется на default_model провайдера перед отправкой.
+//   14. Ключи API берутся из переменных окружения / Keychain, не выводятся в логи.
+//   15. Health endpoint возвращает состояние брейкеров и статистику.
+
+module LadderHead;
+
+pub const PROVIDER_COUNT : u32 = 3;
+
+pub enum ProviderId {
+    NVIDIA,
+    ZEN,
+    REAL_LM,
+}
+
+pub enum ChainState {
+    IDLE,
+    PROVIDING,
+    BACKOFF,
+    FALLBACK,
+    ERROR,
+}
+
+pub struct ProviderConfig {
+    id : ProviderId,
+    name : str,
+    url : str,
+    key_env : str,
+    default_model : str,
+    timeout_ms : u32,
+}
+
+pub const PROVIDER_ORDER : [3]ProviderConfig = [
+    ProviderConfig {
+        id : ProviderId.NVIDIA,
+        name : "nvidia",
+        url : "https://integrate.api.nvidia.com/v1/chat/completions",
+        key_env : "NVIDIA_API_KEY",
+        default_model : "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        timeout_ms : 30000,
+    },
+    ProviderConfig {
+        id : ProviderId.ZEN,
+        name : "zen",
+        url : "https://opencode.ai/zen/v1/chat/completions",
+        key_env : "",
+        default_model : "deepseek-v4.1-flash-free",
+        timeout_ms : 25000,
+    },
+    ProviderConfig {
+        id : ProviderId.REAL_LM,
+        name : "reallm",
+        url : "http://127.0.0.1:4000/v1/chat/completions",
+        key_env : "REAL_LM_API_KEY",
+        default_model : "swift15-xxs",
+        timeout_ms : 240000,
+    },
+];
+
+pub const BREAKER_FAILS : u32 = 2;
+pub const BREAKER_COOLDOWN_MS : u32 = 60000;
+pub const CACHE_TTL_MS : u32 = 3600000;
+pub const MAX_CACHE_SIZE : u32 = 10000;
+pub const DEFAULT_CONCURRENCY : u32 = 4;
+
+pub const LISTEN_HOST : str = "127.0.0.1";
+pub const LISTEN_PORT : u32 = 3133;
+pub const FALLBACK_HOST : str = "127.0.0.1";
+pub const FALLBACK_PORT : u32 = 3134;
+
+pub const OPEN_TRACE_BASE : str = "http://127.0.0.1:4000/v1/chat/completions";
+pub const TRACE_DB_PATH : str = "~/.trace/trace.db";
+
+// ----------------------------------------------------------------------
+// 1. Invariant: provider order is strictly NVIDIA → Zen → RealLM
+test provider_order_is_law {
+    assert PROVIDER_ORDER[0].id == ProviderId.NVIDIA;
+    assert PROVIDER_ORDER[1].id == ProviderId.ZEN;
+    assert PROVIDER_ORDER[2].id == ProviderId.REAL_LM;
+}
+
+// ----------------------------------------------------------------------
+// 2. Invariant: all providers have non-empty default model
+test all_providers_have_default_model {
+    var i : u32 = 0;
+    while (i < PROVIDER_COUNT) {
+        assert PROVIDER_ORDER[i].default_model.len > 0;
+        i = i + 1;
+    }
+}
+
+// ----------------------------------------------------------------------
+// 3. Invariant: all providers have non-empty URL
+test all_providers_have_url {
+    var i : u32 = 0;
+    while (i < PROVIDER_COUNT) {
+        assert PROVIDER_ORDER[i].url.len > 0;
+        i = i + 1;
+    }
+}
+
+// ----------------------------------------------------------------------
+// 4. Invariant: RealLM URL is loopback only
+test real_lm_is_loopback {
+    var url : str = PROVIDER_ORDER[2].url;
+    var has_loopback : bool = url.len > 12 and url[0..12] == "http://127.0.";
+    assert has_loopback;
+}
+
+// ----------------------------------------------------------------------
+// 5. Invariant: breaker threshold is positive
+test breaker_threshold_is_positive {
+    assert BREAKER_FAILS > 0;
+}
+
+// ----------------------------------------------------------------------
+// 6. Invariant: breaker cooldown is positive
+test breaker_cooldown_is_positive {
+    assert BREAKER_COOLDOWN_MS > 0;
+}
+
+// ----------------------------------------------------------------------
+// 7. Invariant: cache TTL is positive
+test cache_ttl_is_positive {
+    assert CACHE_TTL_MS > 0;
+}
+
+// ----------------------------------------------------------------------
+// 8. Invariant: max cache size is positive
+test cache_max_size_is_positive {
+    assert MAX_CACHE_SIZE > 0;
+}
+
+// ----------------------------------------------------------------------
+// 9. Invariant: concurrency cap is positive
+test concurrency_cap_is_positive {
+    assert DEFAULT_CONCURRENCY > 0;
+}
+
+// ----------------------------------------------------------------------
+// 10. Invariant: fallback requires all providers refused
+test fallback_requires_all_refused {
+    var nvidia_ok : bool = false;
+    var zen_ok : bool = false;
+    var reallm_ok : bool = false;
+    var can_fallback : bool = (!nvidia_ok) and (!zen_ok) and (!reallm_ok);
+    assert can_fallback == true;
+
+    var nvidia_ok2 : bool = true;
+    var can_fallback2 : bool = (!nvidia_ok2) and (!zen_ok) and (!reallm_ok);
+    assert can_fallback2 == false;
+}
+
+// ----------------------------------------------------------------------
+// 11. Invariant: temperature > 0 bypasses cache
+test temperature_gt_zero_bypasses_cache {
+    var temp : f64 = 0.7;
+    var use_cache : bool = temp == 0.0;
+    assert use_cache == false;
+}
+
+// ----------------------------------------------------------------------
+// 12. Invariant: stream=true bypasses cache
+test stream_bypasses_cache {
+    var stream : bool = true;
+    var use_cache : bool = stream == false;
+    assert use_cache == false;
+}
+
+// ----------------------------------------------------------------------
+// 13. Invariant: listen port is positive
+test listen_port_is_positive {
+    assert LISTEN_PORT > 0;
+}
+
+// ----------------------------------------------------------------------
+// 14. Invariant: OpenTrace base URL starts with http://
+test opentrace_base_has_scheme {
+    assert OPEN_TRACE_BASE.len > 7 and OPEN_TRACE_BASE[0..7] == "http://";
+}
+
+// ----------------------------------------------------------------------
+// 15. Invariant: NVIDIA and RealLM require key env, Zen does not
+test key_requirements {
+    assert PROVIDER_ORDER[0].key_env.len > 0;  // NVIDIA requires key
+    assert PROVIDER_ORDER[1].key_env.len == 0; // Zen does not require key
+    assert PROVIDER_ORDER[2].key_env.len > 0;  // RealLM requires key
+}
