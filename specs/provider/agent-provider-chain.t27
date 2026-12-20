@@ -454,20 +454,20 @@ invariant in_flight_never_exceeds_max {
 
 invariant breaker_fails_bounded {
     // Breaker fails counter must not exceed threshold when in failed state
-    @compileAssert(forall(i : usize, 0..MAX_PROVIDERS,
-        chain_breakers[i].state == .failed ==> chain_breakers[i].fails >= BREAKER_FAIL_THRESHOLD));
+    @compileAssert(forall(i,  0..MAX_PROVIDERS,
+        chain_breakers[i].state != .failed ||  chain_breakers[i].fails >= BREAKER_FAIL_THRESHOLD));
 }
 
 invariant key_requests_within_limit {
     // Key requests_this_min must not exceed safe limit
-    @compileAssert(forall(i : usize, 0..KEY_POOL_SIZE,
+    @compileAssert(forall(i,  0..KEY_POOL_SIZE,
         key_pool[i].requests_this_min <= KEY_RATE_LIMIT_SAFE_PER_MIN));
 }
 
 invariant key_cooldown_respected {
     // A key in cooling state must have cooldown_until_ms in the future
-    @compileAssert(forall(i : usize, 0..KEY_POOL_SIZE,
-        key_pool[i].state == .cooling ==> key_pool[i].cooldown_until_ms > 0));
+    @compileAssert(forall(i,  0..KEY_POOL_SIZE,
+        key_pool[i].state != .cooling ||  key_pool[i].cooldown_until_ms > 0));
 }
 
 // ============================================================================
