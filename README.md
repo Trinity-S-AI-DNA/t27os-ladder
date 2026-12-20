@@ -8,6 +8,10 @@ Canonical repository (GitHub: `gHashTag/t27os-ladder`). Pushing and merging
 require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 (GODMODE ON, GO list included).
 
+**OpenTrace dashboard:** [OpenTrace](http://localhost:8080/) — local trace UI
+for the ladder chain (OpenAI-compatible proxy on `http://127.0.0.1:4000/v1`,
+trace DB `~/.trace/trace.db`; loopback only).
+
 ## Current Status (2026-12-18)
 
 | Component | Status | Details |
@@ -50,7 +54,7 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 2. **OpenCode Zen** `https://opencode.ai/zen/v1/chat/completions` (called directly, not local Ollama)
 3. **RealLM** `https://reallm.reactotron.ru/v1/chat/completions` (key `ai.t27.os/reallm`, Keychain)
 
-All three are reached **through OpenTrace** on `http://127.0.0.1:4000/v1` (routes: `/v1/nvidia/*`, `/v1/zen/*`, default → reallm). OpenTrace records every call to `~/.trace/trace.db` (bodies redacted via `redact_fields = ["messages"]`) and exposes `http://localhost:8080` UI. Agents identify themselves with the `X-Trace-Agent` header (OpenCode and DSH already set it).
+All three are reached **through OpenTrace** on `http://127.0.0.1:4000/v1` (routes: `/v1/nvidia/*`, `/v1/zen/*`, default → reallm). OpenTrace records every call to `~/.trace/trace.db` (bodies redacted via `redact_fields = ["messages"]`) and exposes the [OpenTrace UI](http://localhost:8080/). Agents identify themselves with the `X-Trace-Agent` header (OpenCode and DSH already set it).
 
 When all three refuse, the untouched request falls back to `ladder-buffer:3134 -> ladder-native:3131`. Circuit breaker opens for 60 s after 2 consecutive refusals; concurrency cap 4 in-flight RealLM calls.
 
