@@ -171,7 +171,11 @@ function readKey(account) {
   return slot.value
 }
 
-const fallbackAgent = new http.Agent({ keepAlive: true, maxSockets: 64, maxFreeSockets: 16 })
+// keepAlive:false on purpose: the buffer's server closed idle keep-alive
+// sockets while this agent still reused them -> ECONNRESET storm (measured
+// 10+ on 2026-12-19, ladder-reallm.log "fallback error ECONNRESET"). Fresh
+// connection per fallback request; on localhost the cost is negligible.
+const fallbackAgent = new http.Agent({ keepAlive: false, maxSockets: 64 })
 
 // forwardToFallback — вызов ladder-buffer → ladder-native через отдельную очередь
 async function forwardToFallback(req, res, body, clientModel) {
@@ -181,6 +185,11 @@ async function forwardToFallback(req, res, body, clientModel) {
 
   const maxRetries = 3
   let attempt = 0
+
+  // One immediate fresh-connection retry for keep-alive/socket races. Such a
+  // retry is a transport event, never a provider refusal (breaker untouched).
+  const isSocketErr = (m) => /ECONNRESET|EPIPE|EPROTO|UND_ERR_SOCKET|other side closed/i.test(String(m || ''))
+  let socketRetried = false
 
   while (attempt < maxRetries) {
     attempt++
@@ -242,6 +251,21 @@ async function forwardToFallback(req, res, body, clientModel) {
       log(`ladder-buffer status ${result.status} on attempt ${attempt}/${maxRetries}, giving up`)
       sendTraceEvent('buffer', clientModel || '(unknown)', result.status, Date.now() - attemptStart,
         req.headers['x-trace-agent'] || 'DSH')
+      return
+    } catch (e) {
+      // Before 2026-12-20 this catch did not exist (try/finally only): the
+      // rejection escaped as an unhandled rejection and KILLED this process,
+      // so clients saw the socket close mid-request ("other side closed").
+      // Handle it: one immediate fresh-connection retry for transport races,
+      // never counted as a provider refusal; otherwise the 502 the error
+      // handler already wrote stands.
+      const msg = (e && (e.code || e.message)) || 'unknown'
+      if (isSocketErr(msg) && !socketRetried) {
+        socketRetried = true
+        attempt-- // transport event, not a retry slot
+        log(`fallback socket error ${msg}; one immediate retry on a fresh connection (not a refusal)`)
+        continue
+      }
       return
     } finally {
       releaseLadderNativeSlot()
@@ -464,9 +488,9 @@ async function handleChat(req, res, rawBody) {
     const ck = cacheKey(clientModel, messages, temperature, maxTokens)
     cached = cacheGet(ck)
     if (cached) {
-      log(`head=cache HIT model=${cached.model} status=${cached.status} agent=${headers['x-trace-agent'] || 'DSH'}`)
+      log(`head=cache HIT model=${cached.model} status=${cached.status} agent=${req.headers['x-trace-agent'] || 'DSH'}`)
       // Write trace event for cache hit
-      sendTraceEvent(cached.provider, cached.model, cached.status, 0, headers['x-trace-agent'] || 'DSH')
+      sendTraceEvent(cached.provider, cached.model, cached.status, 0, req.headers['x-trace-agent'] || 'DSH')
       resWritable = true
       res.writeHead(200, { 'content-type': 'application/json', 'x-cache': 'hit' })
       res.end(cached.body)
@@ -566,7 +590,15 @@ async function handleChat(req, res, rawBody) {
       }
     }
 
-    const result = await tryProviderWithQueue()
+    let result = await tryProviderWithQueue()
+    // One immediate fresh-connection retry when the socket died in transit
+    // (keep-alive race): a transport event, never a provider refusal — the
+    // breaker only counts 404s, and status-0 errors never increment it.
+    if (!result.ok && !result.status &&
+        /ECONNRESET|EPIPE|EPROTO|UND_ERR_SOCKET|other side closed/i.test(String(result.error || ''))) {
+      log(`head socket error ${result.error} on ${result.name}; one immediate retry on a fresh connection (not a refusal)`)
+      result = await tryProviderWithQueue()
+    }
 
     if (result.ok) {
       settled = true
@@ -662,6 +694,12 @@ const server = http.createServer((req, res) => {
     }
   })
 })
+
+// Server side of the keep-alive bargain: hold idle sockets longer than any
+// client (undici default 4 s, DSH dispatcher 1.5 s) so the CLIENT always
+// closes first and never writes into a server-closed socket.
+server.keepAliveTimeout = 65000
+server.headersTimeout = 66000
 
 server.listen(LISTEN_PORT, LISTEN_HOST, () => {
   log(`listening on ${LISTEN_HOST}:${LISTEN_PORT} -> nvidia -> zen -> reallm, fallback ${FALLBACK_HOST}:${FALLBACK_PORT}`)
