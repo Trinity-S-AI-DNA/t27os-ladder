@@ -23,7 +23,7 @@ pub const BREAKER_FAIL_THRESHOLD : usize = 3;
 /// Breaker cooldown duration in milliseconds (default when no Retry-After header)
 pub const BREAKER_COOLDOWN_MS : usize = 60000;
 
-/// HTTP header name carrying provider-requested retry delay
+/// HTTP header name carrying provider-requested retry delay (seconds)
 pub const RETRY_AFTER_HEADER : []const u8 = "retry-after";
 
 /// Immediate failover on 429 — no backoff wait before next provider
@@ -31,6 +31,12 @@ pub const FAILOVER_IMMEDIATE_ON_429 : bool = true;
 
 /// Provider-level rate limit (shared across all models of one provider)
 pub const PROVIDER_LEVEL_LIMIT : bool = true;
+
+/// Maximum breaker cooldown in milliseconds (upper bound regardless of Retry-After)
+pub const MAX_COOLDOWN_MS : usize = 3600000;
+
+/// Seconds-to-milliseconds multiplier for Retry-After header parsing
+pub const RETRY_AFTER_SECONDS_TO_MS : usize = 1000;
 
 /// Maximum in-flight requests before busy-fallback
 pub const MAX_IN_FLIGHT : usize = 16;
@@ -144,17 +150,14 @@ pub fn breaker_is_open(breakers : [MAX_PROVIDERS]BreakerRecord, index : usize, n
 }
 
 /// Record a failure for a provider — opens breaker on threshold.
-/// retry_after_ms: provider-requested delay from Retry-After header (0 if absent).
-pub fn breaker_record_failure(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize, retry_after_ms : usize) -> bool {
+/// retry_after_seconds: provider-requested delay from Retry-After header (seconds, 0 if absent).
+pub fn breaker_record_failure(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize, retry_after_seconds : usize) -> bool {
     var b : BreakerRecord = breakers[index];
     b.fails = b.fails + 1;
     if (b.fails >= BREAKER_FAIL_THRESHOLD) {
         b.state = .cooling;
-        // Cooldown = max of default and provider-requested Retry-After
-        var default_cooldown : usize = now_ms + BREAKER_COOLDOWN_MS;
-        var retry_cooldown : usize = now_ms + retry_after_ms;
-        b.open_until_ms = if (retry_cooldown > default_cooldown) { retry_cooldown } else { default_cooldown };
-        b.retry_after_ms = retry_after_ms;
+        b.open_until_ms = cooldown_with_cap(now_ms + BREAKER_COOLDOWN_MS, retry_after_seconds);
+        b.retry_after_ms = if (retry_after_seconds > 0) { retry_after_seconds * RETRY_AFTER_SECONDS_TO_MS } else { 0 };
         return true  // breaker opened
     }
     breakers[index] = b;
@@ -162,9 +165,39 @@ pub fn breaker_record_failure(breakers : *[MAX_PROVIDERS]BreakerRecord, index : 
 }
 
 /// Calculate provider cooldown from Retry-After header.
-/// Returns max(default_cooldown_ms, retry_after_ms).
-pub fn cooldown_for_provider(default_cooldown_ms : usize, retry_after_ms : usize) -> usize {
+/// retry_after_seconds comes from the HTTP header (seconds), converted to ms.
+/// Returns max(default_cooldown_ms, min(retry_after_seconds * 1000, MAX_COOLDOWN_MS)).
+pub fn cooldown_with_cap(default_cooldown_ms : usize, retry_after_seconds : usize) -> usize {
+    var retry_after_ms : usize = retry_after_seconds * RETRY_AFTER_SECONDS_TO_MS;
+    if (retry_after_ms > MAX_COOLDOWN_MS) { retry_after_ms = MAX_COOLDOWN_MS; }
     if (retry_after_ms > default_cooldown_ms) { retry_after_ms } else { default_cooldown_ms }
+}
+
+/// Backward-compatible wrapper: Retry-After already in milliseconds.
+pub fn cooldown_for_provider(default_cooldown_ms : usize, retry_after_ms : usize) -> usize {
+    if (retry_after_ms > MAX_COOLDOWN_MS) { retry_after_ms = MAX_COOLDOWN_MS; }
+    if (retry_after_ms > default_cooldown_ms) { retry_after_ms } else { default_cooldown_ms }
+}
+
+/// Retry-After for the client when every provider refuses.
+/// Returns the minimum of remaining cooldowns across all providers (ms from now_ms),
+/// or 0 if no provider is cooling down.
+pub fn retry_after_on_total_failure(breakers : [MAX_PROVIDERS]BreakerRecord, now_ms : usize) -> usize {
+    var min_remaining : usize = 0;
+    var i : usize = 0;
+    var first : bool = true;
+    while (i < MAX_PROVIDERS) {
+        var b : BreakerRecord = breakers[i];
+        if (b.state == .cooling && b.open_until_ms > now_ms) {
+            var remaining : usize = b.open_until_ms - now_ms;
+            if (first || remaining < min_remaining) {
+                min_remaining = remaining;
+                first = false;
+            }
+        }
+        i = i + 1;
+    }
+    if (first) { 0 } else { min_remaining }
 }
 
 /// Record a success — resets breaker
@@ -228,15 +261,30 @@ pub fn key_select_next(keys : [KEY_POOL_SIZE]KeyRecord, current : usize, now_ms 
     return KEY_POOL_SIZE;  // no key available
 }
 
-/// Record a 429 for a key — move to cooling state
+/// Record a 429 for a key — move to cooling state.
+/// When PROVIDER_LEVEL_LIMIT is true, all keys of the provider are cooled.
 pub fn key_record_429(keys : *[KEY_POOL_SIZE]KeyRecord, index : usize, now_ms : usize) {
-    keys[index] = KeyRecord{
-        state = .cooling,
-        last_used_ms = now_ms,
-        requests_this_min = keys[index].requests_this_min,
-        cooldown_until_ms = now_ms + KEY_COOLDOWN_ON_429_MS,
-        fails = keys[index].fails + 1
-    };
+    if (PROVIDER_LEVEL_LIMIT) {
+        var i : usize = 0;
+        while (i < KEY_POOL_SIZE) {
+            keys[i] = KeyRecord{
+                state = .cooling,
+                last_used_ms = now_ms,
+                requests_this_min = keys[i].requests_this_min,
+                cooldown_until_ms = now_ms + KEY_COOLDOWN_ON_429_MS,
+                fails = keys[i].fails + 1
+            };
+            i = i + 1;
+        }
+    } else {
+        keys[index] = KeyRecord{
+            state = .cooling,
+            last_used_ms = now_ms,
+            requests_this_min = keys[index].requests_this_min,
+            cooldown_until_ms = now_ms + KEY_COOLDOWN_ON_429_MS,
+            fails = keys[index].fails + 1
+        };
+    }
 }
 
 /// Record a successful request for a key — increment request counter
@@ -501,6 +549,61 @@ test "cooldown_for_provider_uses_default_when_retry_after_smaller" {
 test "cooldown_for_provider_equal_when_same" {
     var result : usize = cooldown_for_provider(60000, 60000);
     assert(result == 60000);
+}
+
+test "cooldown_with_cap_converts_seconds_to_ms" {
+    var result : usize = cooldown_with_cap(60000, 300);
+    // 300 seconds = 300000 ms, which exceeds default 60000 ms
+    assert(result == 300000);
+}
+
+test "cooldown_with_cap_applies_upper_bound" {
+    var result : usize = cooldown_with_cap(60000, 10000);
+    // 10000 seconds = 10000000 ms, capped at MAX_COOLDOWN_MS = 3600000 ms
+    assert(result == 3600000);
+}
+
+test "cooldown_with_cap_uses_default_when_retry_after_small" {
+    var result : usize = cooldown_with_cap(60000, 10);
+    // 10 seconds = 10000 ms, less than default 60000 ms
+    assert(result == 60000);
+}
+
+test "retry_after_on_total_failure_no_cooling" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, retry_after_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    var now_ms : usize = 1000;
+    var result : usize = retry_after_on_total_failure(breakers, now_ms);
+    assert(result == 0);
+}
+
+test "retry_after_on_total_failure_min_of_remaining" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, retry_after_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    breakers[0] = BreakerRecord{ fails = 3, open_until_ms = 5000, retry_after_ms = 0, state = .cooling };
+    breakers[1] = BreakerRecord{ fails = 3, open_until_ms = 3000, retry_after_ms = 0, state = .cooling };
+    breakers[2] = BreakerRecord{ fails = 0, open_until_ms = 0, retry_after_ms = 0, state = .healthy };
+    var now_ms : usize = 1000;
+    var result : usize = retry_after_on_total_failure(breakers, now_ms);
+    // Provider 0: 5000-1000=4000ms remaining, Provider 1: 3000-1000=2000ms remaining
+    // Minimum is 2000ms
+    assert(result == 2000);
+}
+
+test "retry_after_on_total_failure_expired_cooling_not_counted" {
+    var breakers : [MAX_PROVIDERS]BreakerRecord = [
+        BreakerRecord{ fails = 0, open_until_ms = 0, retry_after_ms = 0, state = .healthy };
+        MAX_PROVIDERS
+    ];
+    breakers[0] = BreakerRecord{ fails = 3, open_until_ms = 500, retry_after_ms = 0, state = .cooling };
+    var now_ms : usize = 1000;
+    // open_until_ms (500) <= now_ms (1000), so cooling has expired
+    var result : usize = retry_after_on_total_failure(breakers, now_ms);
+    assert(result == 0);
 }
 
 // ============================================================================
