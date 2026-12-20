@@ -98,3 +98,27 @@ Never delete a file or directory that cannot be restored without first moving it
 - Do not archive rebuildable caches and builds (DerivedData, npm/pnpm/cargo caches). `node_modules` — do not move, delete from inactive checkouts in place only after verifying `git status` is clean and `git log origin/HEAD..HEAD` is empty (everything pushed).
 - Final `.bit` FPGA bitstreams are not cache — keep the hash and a copy on the server, delete locally only after verification.
 - For large irreversible deletions (≥ 1 GiB, e.g. Claude session history) ask the owner for explicit confirmation before deleting. While waiting for an answer, the agent continues other tasks instead of idling.
+
+## 10. Agent isolation and permissions (all repos)
+
+Standing permissions (no approval needed):
+- Read-only inspection; install into user dirs (no sudo); run/restart own `systemd --user` units;
+  delete regenerable caches; commit to a working branch and open a PR.
+Ask the owner once (never silently):
+- sudo; front proxy (80/443) or DNS; main merge, force-push, release/tag;
+  keys, tokens, age.key; exposing any interface publicly; deleting repos or app data;
+  w3070 and Hermes.
+
+Isolation (fornex, no root):
+- Run untrusted agent code with `systemd-run --user`: InaccessiblePaths for
+  ~/.t27-vault, ~/age-keys, ~/.ssh and CLI token dirs; ReadWritePaths only for the
+  task workdir; PrivateTmp=yes; NoNewPrivileges=yes; MemoryMax and TasksMax set.
+- Prefer a TemporaryFileSystem on $HOME with explicit read-only binds (allowlist).
+- `unshare -U` alone is NOT a sandbox (does not hide files). `ProtectHome=yes` did
+  not block vault reads. bubblewrap needs subuid/subgid (root).
+- Secrets: never inside the sandbox; use a credential proxy. Network: allowlist at
+  firewall level until PrivateNetwork is verified.
+- Every sandbox run writes a log entry under agent-files/state/.
+
+Reporting:
+- No "done" without command output. Unverified = UNKNOWN.
