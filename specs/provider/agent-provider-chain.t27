@@ -26,11 +26,42 @@ pub const BREAKER_COOLDOWN_MS : usize = 60000;
 /// Immediate failover on 429 — no backoff wait before next provider
 pub const FAILOVER_IMMEDIATE_ON_429 : bool = true;
 
+/// Provider-level rate limit (shared across all models of one provider)
+pub const PROVIDER_LEVEL_LIMIT : bool = true;
+
+/// Maximum breaker cooldown in milliseconds (upper bound regardless of Retry-After)
+pub const MAX_COOLDOWN_MS : usize = 3600000;
+
+/// Seconds-to-milliseconds multiplier for Retry-After header parsing
+pub const RETRY_AFTER_SECONDS_TO_MS : usize = 1000;
+
 /// Maximum in-flight requests before busy-fallback
 pub const MAX_IN_FLIGHT : usize = 16;
 
 /// Queue timeout for ladder-native slot in milliseconds
 pub const LADDER_QUEUE_TIMEOUT_MS : usize = 60000;
+
+/// Maximum simultaneous ladder-native slot holders
+pub const LADDER_NATIVE_CONCURRENCY : usize = 4;
+
+/// Maximum requests waiting in the bounded ladder-native slot queue
+pub const LADDER_NATIVE_QUEUE_MAX : usize = 64;
+
+/// Number of NVIDIA API keys in the rotation pool
+pub const KEY_POOL_SIZE : usize = 8;
+
+/// NVIDIA free tier rate limit per key per minute
+pub const KEY_RATE_LIMIT_PER_MIN : usize = 40;
+
+/// Working rate limit per key per minute (safety margin below 40)
+pub const KEY_RATE_LIMIT_SAFE_PER_MIN : usize = 35;
+
+/// Key cooldown duration on 429 in milliseconds
+pub const KEY_COOLDOWN_ON_429_MS : usize = 60000;
+
+/// Minimum interval between requests to same key in milliseconds
+/// (60000 ms / 35 requests ≈ 1714 ms)
+pub const KEY_MIN_INTERVAL_MS : usize = 1714;
 
 // ============================================================================
 // Types
@@ -59,6 +90,37 @@ pub const ChainResult = struct {
     error : []u8,
 };
 
+/// Per-key state in the rotation pool
+pub const KeyState = enum(u8) {
+    healthy = 0,   // key is available for use
+    cooling = 1,   // key got 429, in cooldown period
+    exhausted = 2, // key hit rate limit, skip until next minute
+};
+
+/// Per-key record in the rotation pool
+pub const KeyRecord = struct {
+    state : KeyState,
+    last_used_ms : usize,
+    requests_this_min : usize,
+    cooldown_until_ms : usize,
+    fails : usize,
+};
+
+/// Key rotation pool state
+pub var key_pool : [KEY_POOL_SIZE]KeyRecord = [
+    KeyRecord{
+        state = .healthy,
+        last_used_ms = 0,
+        requests_this_min = 0,
+        cooldown_until_ms = 0,
+        fails = 0
+    };
+    KEY_POOL_SIZE
+];
+
+/// Current key index for round-robin selection
+pub var key_current_index : usize = 0;
+
 // ============================================================================
 // State
 // ============================================================================
@@ -71,6 +133,12 @@ pub var chain_breakers : [MAX_PROVIDERS]BreakerRecord = [
     BreakerRecord{ fails = 0, open_until_ms = 0, state = .healthy };
     MAX_PROVIDERS
 ];
+
+/// Ladder-native slot state
+pub var ladder_slots_in_use : usize = 0;
+pub var ladder_slots_waiting : usize = 0;
+pub var ladder_slots_granted_total : usize = 0;
+pub var ladder_slots_released_total : usize = 0;
 
 // ============================================================================
 // Functions
@@ -127,11 +195,23 @@ pub fn chain_inflight_dec() {
     }
 }
 
-/// Process a 429 rate-limit response — immediate failover, increment breaker
-pub fn chain_handle_429(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize) -> bool {
+/// Process a 429 rate-limit response — immediate failover, increment breaker.
+/// retry_after_ms: provider-requested delay from Retry-After header (0 if absent).
+pub fn chain_handle_429(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize, retry_after_ms : usize) -> bool {
     var opened : bool = breaker_record_failure(breakers, index, now_ms);
     // No backoff wait — immediate transition to next provider
     return opened
+}
+
+/// Process a 503 queue_unavailable — immediate failover to next provider,
+/// no repeat of the same step, no backoff wait. A 503 means the downstream
+/// queue is full or the step cannot accept. Repeating the same step would
+/// just hit the same full queue again. Fail open: mark as soft fail for this
+/// round only (not a breaker failure), return true so caller tries next step.
+pub fn chain_handle_503_queue_unavailable(now_ms : usize) -> bool {
+    // No breaker change: 503 is a transient queue condition, not provider
+    // failure. Return true so the chain moves to the next step immediately.
+    return true
 }
 
 /// Process a 404/401 — permanent failure, mark provider as failed
@@ -143,6 +223,102 @@ pub fn chain_handle_permanent_failure(breakers : *[MAX_PROVIDERS]BreakerRecord, 
 pub fn chain_handle_success(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize) {
     breaker_record_success(breakers, index);
     chain_inflight_dec();
+}
+
+/// Select the next healthy key from the rotation pool using round-robin.
+/// Returns the key index, or KEY_POOL_SIZE if no key is available.
+pub fn key_select_next(keys : [KEY_POOL_SIZE]KeyRecord, current : usize, now_ms : usize) -> usize {
+    var i : usize = 0;
+    var idx : usize = current;
+    while (i < KEY_POOL_SIZE) {
+        var k : KeyRecord = keys[idx];
+        if (k.state == .healthy && now_ms >= k.cooldown_until_ms && k.requests_this_min < KEY_RATE_LIMIT_SAFE_PER_MIN) {
+            return idx;
+        }
+        idx = (idx + 1) % KEY_POOL_SIZE;
+        i = i + 1;
+    }
+    return KEY_POOL_SIZE;  // no key available
+}
+
+/// Record a 429 for a key — move to cooling state
+pub fn key_record_429(keys : *[KEY_POOL_SIZE]KeyRecord, index : usize, now_ms : usize) {
+    keys[index] = KeyRecord{
+        state = .cooling,
+        last_used_ms = now_ms,
+        requests_this_min = keys[index].requests_this_min,
+        cooldown_until_ms = now_ms + KEY_COOLDOWN_ON_429_MS,
+        fails = keys[index].fails + 1
+    };
+}
+
+/// Record a successful request for a key — increment request counter
+pub fn key_record_success(keys : *[KEY_POOL_SIZE]KeyRecord, index : usize, now_ms : usize) {
+    keys[index] = KeyRecord{
+        state = .healthy,
+        last_used_ms = now_ms,
+        requests_this_min = keys[index].requests_this_min + 1,
+        cooldown_until_ms = 0,
+        fails = 0
+    };
+}
+
+/// Reset per-minute request counters for all keys (called at minute boundary)
+pub fn key_reset_minute_counters(keys : *[KEY_POOL_SIZE]KeyRecord) {
+    var i : usize = 0;
+    while (i < KEY_POOL_SIZE) {
+        keys[i] = KeyRecord{
+            state = .healthy,
+            last_used_ms = keys[i].last_used_ms,
+            requests_this_min = 0,
+            cooldown_until_ms = keys[i].cooldown_until_ms,
+            fails = keys[i].fails
+        };
+        i = i + 1;
+    }
+}
+
+/// Take a ladder-native slot without waiting. Returns false at capacity;
+/// a refused acquire does not touch any counter.
+pub fn ladder_slot_acquire_now() -> bool {
+    if (ladder_slots_in_use >= LADDER_NATIVE_CONCURRENCY) {
+        return false
+    }
+    ladder_slots_in_use = ladder_slots_in_use + 1;
+    ladder_slots_granted_total = ladder_slots_granted_total + 1;
+    return true
+}
+
+/// Enqueue one request waiting for a ladder-native slot. Returns false when
+/// the bounded queue is full (queue_overflow); counters are unchanged on refusal.
+pub fn ladder_slot_enqueue() -> bool {
+    if (ladder_slots_waiting >= LADDER_NATIVE_QUEUE_MAX) {
+        return false
+    }
+    ladder_slots_waiting = ladder_slots_waiting + 1;
+    return true
+}
+
+/// Grant one queued waiter a slot. This is the ONLY place a waiter's slot is
+/// counted (one ++ per grant; the waiter's resolve must not increment again).
+/// Returns false and leaves all counters unchanged when no grant is possible.
+pub fn ladder_slot_grant() -> bool {
+    if (ladder_slots_waiting == 0 || ladder_slots_in_use >= LADDER_NATIVE_CONCURRENCY) {
+        return false
+    }
+    ladder_slots_waiting = ladder_slots_waiting - 1;
+    ladder_slots_in_use = ladder_slots_in_use + 1;
+    ladder_slots_granted_total = ladder_slots_granted_total + 1;
+    return true
+}
+
+/// Release one held slot (the -- paired with acquire_now/grant). Clamped at
+/// zero: an extra release with no held slot is a no-op and counts nothing.
+pub fn ladder_slot_release() {
+    if (ladder_slots_in_use > 0) {
+        ladder_slots_in_use = ladder_slots_in_use - 1;
+        ladder_slots_released_total = ladder_slots_released_total + 1;
+    }
 }
 
 // ============================================================================
@@ -237,18 +413,18 @@ test "chain_handle_429_immediate_failover" {
     ];
     var now_ms : usize = 5000;
 
-    var opened : bool = chain_handle_429(&breakers, 0, now_ms);
+    var opened : bool = chain_handle_429(&breakers, 0, now_ms, 0);
     assert(opened == false);  // first failure, not yet threshold
     assert(breakers[0].fails == 1);
     assert(breakers[0].state == .healthy);
 
     // Second failure
-    var opened2 : bool = chain_handle_429(&breakers, 0, now_ms);
+    var opened2 : bool = chain_handle_429(&breakers, 0, now_ms, 0);
     assert(opened2 == false);
     assert(breakers[0].fails == 2);
 
     // Third failure — breaker opens, immediate failover (no wait)
-    var opened3 : bool = chain_handle_429(&breakers, 0, now_ms);
+    var opened3 : bool = chain_handle_429(&breakers, 0, now_ms, 0);
     assert(opened3 == true);
     assert(breakers[0].state == .cooling);
 }
@@ -283,6 +459,61 @@ test "chain_handle_permanent_failure_marks_failed" {
     assert(breaker_is_open(breakers, 0, 999999));
 }
 
+test "key_select_next_round_robin" {
+    var keys : [KEY_POOL_SIZE]KeyRecord = [
+        KeyRecord{ state = .healthy, last_used_ms = 0, requests_this_min = 0, cooldown_until_ms = 0, fails = 0 };
+        KEY_POOL_SIZE
+    ];
+    var idx : usize = key_select_next(keys, 0, 1000);
+    assert(idx == 0);
+    var idx2 : usize = key_select_next(keys, 1, 1000);
+    assert(idx2 == 1);
+}
+
+test "key_record_429_cools_key" {
+    var keys : [KEY_POOL_SIZE]KeyRecord = [
+        KeyRecord{ state = .healthy, last_used_ms = 0, requests_this_min = 0, cooldown_until_ms = 0, fails = 0 };
+        KEY_POOL_SIZE
+    ];
+    key_record_429(&keys, 0, 5000);
+    assert(keys[0].state == .cooling);
+    assert(keys[0].cooldown_until_ms == 5000 + KEY_COOLDOWN_ON_429_MS);
+    assert(keys[0].fails == 1);
+}
+
+test "key_record_success_resets" {
+    var keys : [KEY_POOL_SIZE]KeyRecord = [
+        KeyRecord{ state = .cooling, last_used_ms = 1000, requests_this_min = 5, cooldown_until_ms = 5000, fails = 2 };
+        KEY_POOL_SIZE
+    ];
+    key_record_success(&keys, 0, 6000);
+    assert(keys[0].state == .healthy);
+    assert(keys[0].last_used_ms == 6000);
+    assert(keys[0].requests_this_min == 1);
+    assert(keys[0].cooldown_until_ms == 0);
+    assert(keys[0].fails == 0);
+}
+
+test "key_rate_limit_blocks_after_safe_max" {
+    var keys : [KEY_POOL_SIZE]KeyRecord = [
+        KeyRecord{ state = .healthy, last_used_ms = 0, requests_this_min = KEY_RATE_LIMIT_SAFE_PER_MIN, cooldown_until_ms = 0, fails = 0 };
+        KEY_POOL_SIZE
+    ];
+    var idx : usize = key_select_next(keys, 0, 1000);
+    assert(idx == KEY_POOL_SIZE);  // no key available at rate limit
+}
+
+test "key_reset_minute_counters" {
+    var keys : [KEY_POOL_SIZE]KeyRecord = [
+        KeyRecord{ state = .cooling, last_used_ms = 1000, requests_this_min = 35, cooldown_until_ms = 5000, fails = 2 };
+        KEY_POOL_SIZE
+    ];
+    key_reset_minute_counters(&keys);
+    assert(keys[0].requests_this_min == 0);
+    assert(keys[0].state == .healthy);  // reset to healthy on minute boundary
+    assert(keys[0].cooldown_until_ms == 5000);  // cooldown preserved
+}
+
 // ============================================================================
 // Invariants
 // ============================================================================
@@ -301,6 +532,18 @@ invariant breaker_fails_bounded {
     // Breaker fails counter must not exceed threshold when in failed state
     @compileAssert(forall(i : usize, 0..MAX_PROVIDERS,
         chain_breakers[i].state == .failed ==> chain_breakers[i].fails >= BREAKER_FAIL_THRESHOLD));
+}
+
+invariant key_requests_within_limit {
+    // Key requests_this_min must not exceed safe limit
+    @compileAssert(forall(i : usize, 0..KEY_POOL_SIZE,
+        key_pool[i].requests_this_min <= KEY_RATE_LIMIT_SAFE_PER_MIN));
+}
+
+invariant key_cooldown_respected {
+    // A key in cooling state must have cooldown_until_ms in the future
+    @compileAssert(forall(i : usize, 0..KEY_POOL_SIZE,
+        key_pool[i].state == .cooling ==> key_pool[i].cooldown_until_ms > 0));
 }
 
 // ============================================================================
@@ -332,4 +575,20 @@ bench "inflight_inc_dec_latency" {
         chain_inflight_dec();
     }
     _ = chain_in_flight;
+}
+
+bench "key_select_next_latency" {
+    // Measure: cycles for key_select_next
+    // Target: < 100 cycles
+    @setEvalBranchQuota(10000);
+    var keys : [KEY_POOL_SIZE]KeyRecord = [
+        KeyRecord{ state = .healthy, last_used_ms = 0, requests_this_min = 0, cooldown_until_ms = 0, fails = 0 };
+        KEY_POOL_SIZE
+    ];
+    var idx : usize = 0;
+    for (0..1000) |_| {
+        idx = key_select_next(keys, idx, 1000);
+        key_record_success(&keys, idx, 1000);
+    }
+    _ = idx;
 }
