@@ -33,12 +33,24 @@ OpenTrace dashboard: :8080 → reads ~/.trace/trace.db
 
 ## Установка на новый хост (fornex / VPS / другой Mac)
 
-### 1. Установить OpenTrace CLI
+### 1. Установить OpenTrace CLI (Rust, не Node.js)
+
+OpenTrace написан на Rust. Установить через `cargo`:
 
 ```bash
-npm install -g @opentraceai/trace
-# или
-npx @opentraceai/trace --help
+# Установить Rust, если ещё нет
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+source "$HOME/.cargo/bin/env"
+cargo --version
+
+# Клонировать и собрать OpenTrace из Trinity-S-AI-DNA/t27
+git clone --depth=50 https://github.com/Trinity-S-AI-DNA/t27.git ~/t27c-build/t27-src
+cd ~/t27c-build/t27-src
+cargo build --release --locked -p opentrace
+
+# Бинарник будет в target/release/trace
+export PATH="$HOME/t27c-build/t27-src/target/release:$PATH"
+trace --help
 ```
 
 ### 2. Написать конфиг

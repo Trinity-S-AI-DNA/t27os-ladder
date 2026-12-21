@@ -15,9 +15,19 @@ TRACE_BIN=$(command -v trace 2>/dev/null || echo "")
 
 echo "=== 1. Check OpenTrace binary ==="
 if [ -z "$TRACE_BIN" ]; then
-  echo "trace not found, installing..."
-  npm install -g @opentraceai/trace 2>&1 || npx @opentraceai/trace --help
-  TRACE_BIN=$(command -v trace 2>/dev/null || echo "$HOME/.npm-global/bin/trace")
+  echo "trace not found, checking Rust toolchain..."
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "Rust not found, installing rustup..."
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y 2>&1 || true
+    export PATH="$HOME/.cargo/bin:$PATH"
+  fi
+  cargo --version 2>/dev/null || echo "ERROR: cargo not available, install Rust first"
+  
+  echo "Cloning Trinity-S-AI-DNA/t27 and building OpenTrace..."
+  git clone --depth=50 https://github.com/Trinity-S-AI-DNA/t27.git ~/t27c-build/t27-src 2>/dev/null || true
+  cd ~/t27c-build/t27-src
+  cargo build --release --locked -p opentrace 2>&1 || echo "build may take time, check ~/t27c-build/build.log"
+  TRACE_BIN=$(command -v trace 2>/dev/null || echo "$HOME/.cargo/bin/trace" || echo "$HOME/t27c-build/t27-src/target/release/trace")
   echo "trace installed: $TRACE_BIN"
 else
   echo "trace found: $TRACE_BIN"
