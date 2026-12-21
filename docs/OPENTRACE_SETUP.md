@@ -33,25 +33,40 @@ OpenTrace dashboard: :8080 → reads ~/.trace/trace.db
 
 ## Установка на новый хост (fornex / VPS / другой Mac)
 
-### 1. Установить OpenTrace CLI (Rust, не Node.js)
+### 1. Получить нативный бинарник OpenTrace (Rust, не Node.js)
 
-OpenTrace написан на Rust. Установить через `cargo`:
+OpenTrace — это Rust-проект `jmamda/OpenTrace` (бинарник `trace`): самодостаточный
+исполняемый файл, **Mach-O на macOS и ELF на Linux**. Node.js для работы не нужен
+(в более ранней версии этого документа была ошибка про сборку из
+`Trinity-S-AI-DNA/t27` — это неверно; источник — `jmamda/OpenTrace`). Бинарник
+архитектурно-зависим и в git **не коммитится**: положите его в
+`servers/opentrace/trace` на каждом хосте.
+
+Варианты получения (node/cargo нужны один раз, чтобы скачать/собрать; в рантайме
+бинарник работает автономно, без node):
 
 ```bash
-# Установить Rust, если ещё нет
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-source "$HOME/.cargo/bin/env"
-cargo --version
+# A) платформенный npm-пакет — под архитектуру хоста:
+#    macOS arm64  @opentraceai/trace-darwin-arm64
+#    Linux x86_64 @opentraceai/trace-linux-x64
+#    Linux arm64  @opentraceai/trace-linux-arm64
+#    macOS Intel  @opentraceai/trace-darwin-x64
+npm pack @opentraceai/trace-linux-x64        # <- заменить под архитектуру хоста
+tar -xzf opentraceai-trace-linux-x64-*.tgz
+mkdir -p servers/opentrace
+cp package/bin/trace servers/opentrace/trace && chmod +x servers/opentrace/trace
 
-# Клонировать и собрать OpenTrace из Trinity-S-AI-DNA/t27
-git clone --depth=50 https://github.com/Trinity-S-AI-DNA/t27.git ~/t27c-build/t27-src
-cd ~/t27c-build/t27-src
-cargo build --release --locked -p opentrace
+# B) готовый файл из релизов: https://github.com/jmamda/OpenTrace/releases
+# C) собрать из исходников без Node: cargo build --release в jmamda/OpenTrace
 
-# Бинарник будет в target/release/trace
-export PATH="$HOME/t27c-build/t27-src/target/release:$PATH"
-trace --help
+# Проверка автономности (ожидается Mach-O или ELF; node не требуется):
+file servers/opentrace/trace
+shasum -a 256 servers/opentrace/trace        # Linux: sha256sum
+env -i ./servers/opentrace/trace --help
 ```
+
+Запуск — через `scripts/setup-opentrace.sh`: он стартует `servers/opentrace/trace`
+напрямую через launchd (macOS) или systemd --user (Linux), без node/npm в рантайме.
 
 ### 2. Написать конфиг
 
@@ -75,22 +90,50 @@ trace --help
 
 ### 3. Запустить прокси и дашборд
 
+Штатный путь — `scripts/setup-opentrace.sh` из корня репозитория: он пишет конфиг
+(если нет), создаёт launchd-агенты (macOS) или systemd --user юниты (Linux),
+стартует `servers/opentrace/trace` напрямую и проверяет :4000/:8080 через
+lsof+curl. В рантайме node/npm не используются.
+
+Вручную (если автозапуск не нужен):
+
 ```bash
-# Прокси на :4000
-trace start
-
-# Дашборд на :8080 (читает trace.db, не проксирует)
-trace serve
+./servers/opentrace/trace start    # прокси на :4000
+./servers/opentrace/trace serve    # дашборд на :8080 (читает trace.db, не проксирует)
 ```
-
-Оба процесса можно оформить как `systemd --user` (fornex) или `launchd` (Mac).
-Пример unit-файла для fornex ниже.
 
 ### 4. Проверить
 
 ```bash
-curl -s -m 3 http://127.0.0.1:4000/_trace/api/health
+# порт слушает
+lsof -nP -iTCP:4000 -sTCP:LISTEN            # Linux: ss -ltn | grep :4000
+# прокси отвечает: 401 = поднят и ждёт auth, 000 = не поднят
+curl -s -m 3 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:4000/v1/models
 curl -s -m 3 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/
+```
+
+### Другой хост / VPS (без репозитория)
+
+На хосте без чекаута репозитория (например, fornex) бинарник кладут в
+`~/.local/bin/trace`, а юниты systemd --user ссылаются на него по `%h/.local/bin/trace`
+(пример ниже). Берите **тот же платформенный бинарник, что и для этой ОС/архитектуры**
+(Linux x86_64 → `@opentraceai/trace-linux-x64`), а не копию с Mac. Если порт дашборда
+(8080) занят другим сервисом (на fornex его держит nginx), поменяйте `[serve] port`
+в конфиге — например, на 8081.
+
+## Контрольные суммы бинарников (v0.3.8)
+
+Проверяйте скачанный/перенесённый бинарник по этим хешам (схема как с
+`ladder-native` — файл из проверенного источника, а не копия из чата):
+
+| Платформа   | Пакет                              | SHA-256 |
+|-------------|------------------------------------|---------|
+| macOS arm64 | `@opentraceai/trace-darwin-arm64`  | `bb5dfb7bcada97af7b1e8b00333139fc717f33f4e72d37bc5dd1b4856b14f1e6` |
+| Linux x86_64| `@opentraceai/trace-linux-x64`     | `d1a7b7d989fa40ff176e9f9aa94f5982a85c75b2c53028031456394437950944` |
+
+```bash
+shasum -a 256 servers/opentrace/trace    # macOS
+sha256sum ~/.local/bin/trace             # Linux
 ```
 
 ## Как направить клиентов через OpenTrace

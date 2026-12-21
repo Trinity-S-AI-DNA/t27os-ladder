@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
-# setup-opentrace.sh — build and start OpenTrace on this host (no sudo).
-# OpenTrace is the Rust project jmamda/OpenTrace; the binary is `trace`.
+# setup-opentrace.sh — install and start OpenTrace on this host using the
+# native Rust binary at servers/opentrace/trace.
+#
+# No Node.js and no build step: OpenTrace (jmamda/OpenTrace, binary `trace`) is
+# a self-contained Mach-O (macOS) or ELF (Linux) executable. The launchd /
+# systemd units below point straight at that binary, so nothing shells out to
+# node or npm at runtime.
+#
+# The binary is arch-specific and NOT committed to git. Before running, place
+# the binary for THIS host at servers/opentrace/trace. See
+# docs/OPENTRACE_SETUP.md ("Получение бинарника") for how to obtain it.
 # Idempotent. Prints command output at every step.
 #
 # Usage: bash setup-opentrace.sh [upstream_url]
@@ -10,57 +19,44 @@
 set -euo pipefail
 
 UPSTREAM="${1:-https://reallm.reactotron.ru}"
-BUILD_DIR="$HOME/opentrace-build"
-SRC_DIR="$BUILD_DIR/OpenTrace"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BIN="$REPO_ROOT/servers/opentrace/trace"
 
-echo "=== 1. Rust toolchain ==="
-if ! command -v cargo >/dev/null 2>&1; then
-  echo "cargo not found, installing rustup (user-local)..."
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-  # shellcheck disable=SC1091
-  . "$HOME/.cargo/env"
+echo "=== 1. Native binary (no Node.js, no build) ==="
+if [ ! -f "$BIN" ]; then
+  echo "ERROR: OpenTrace binary not found: $BIN"
+  echo
+  echo "OpenTrace is the Rust project jmamda/OpenTrace (binary 'trace'). It is"
+  echo "arch-specific and not committed to git. Place the binary for THIS host"
+  echo "at:  $BIN"
+  echo
+  echo "  this host: $(uname -s)/$(uname -m)"
+  echo "  See docs/OPENTRACE_SETUP.md for how to obtain the binary for this"
+  echo "  architecture (it is arch-specific and not committed to git)."
+  echo
+  echo "Verify once placed:  file '$BIN' && shasum -a 256 '$BIN' && env -i '$BIN' --help"
+  exit 1
 fi
-cargo --version
-
-echo "=== 2. Get the OpenTrace sources (jmamda/OpenTrace, Rust) ==="
-mkdir -p "$BUILD_DIR"
-if [ -d "$SRC_DIR/.git" ]; then
-  git -C "$SRC_DIR" fetch --depth=1 origin
-  git -C "$SRC_DIR" reset --hard origin/HEAD
-else
-  git clone --depth=1 https://github.com/jmamda/OpenTrace.git "$SRC_DIR"
+chmod +x "$BIN"
+# Prove it runs standalone with an empty environment (no node in PATH/env).
+if ! env -i "$BIN" --version >/dev/null 2>&1; then
+  echo "ERROR: binary does not run standalone: $BIN"
+  echo "Check arch matches this host ($(uname -s)/$(uname -m)): $(file "$BIN")"
+  exit 1
 fi
-git -C "$SRC_DIR" rev-parse HEAD | tee "$BUILD_DIR/build-sha.txt"
+echo "binary: $BIN"
+file "$BIN"
+env -i "$BIN" --version
 
-echo "=== 3. Build (background-safe, long) ==="
-(
-  cd "$SRC_DIR"
-  cargo build --release --locked > "$BUILD_DIR/build.log" 2>&1
-  echo "build done: $(tail -1 "$BUILD_DIR/build.log")"
-) || { echo "BUILD FAILED, see $BUILD_DIR/build.log"; tail -20 "$BUILD_DIR/build.log"; exit 1; }
-
-BIN="$SRC_DIR/target/release/trace"
-ls -la "$BIN"
-shasum -a 256 "$BIN" 2>/dev/null || sha256sum "$BIN"
-
-echo "=== 4. Install the binary ==="
-mkdir -p "$HOME/.local/bin"
-cp "$BIN" "$HOME/.local/bin/trace"
-chmod +x "$HOME/.local/bin/trace"
-export PATH="$HOME/.local/bin:$PATH"
-trace --help | head -3
-
-echo "=== 5. Config (127.0.0.1 only) ==="
+echo "=== 2. Config (127.0.0.1 only) ==="
 mkdir -p "$HOME/.config/trace"
 if [ ! -f "$HOME/.config/trace/config.toml" ]; then
   cat > "$HOME/.config/trace/config.toml" <<EOF
 [start]
   port           = 4000
+  bind           = "127.0.0.1"
   upstream       = "$UPSTREAM"
   retention_days = 30
-  # redact_fields = ["messages"]  # owner decision: redaction makes traces
-                                  # useless for debugging, keep unredacted
-                                  # only while the DB stays on loopback
 
 [serve]
   port = 8080
@@ -71,7 +67,7 @@ else
 fi
 cat "$HOME/.config/trace/config.toml"
 
-echo "=== 6. Start services ==="
+echo "=== 3. Start services (direct binary launch) ==="
 if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
   echo "platform: systemd --user"
   loginctl enable-linger "$USER" 2>/dev/null || echo "enable-linger skipped (no polkit)"
@@ -83,7 +79,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=$HOME/.local/bin/trace start
+ExecStart=$BIN start
 Restart=always
 RestartSec=5
 
@@ -97,7 +93,7 @@ After=opentrace.service
 
 [Service]
 Type=simple
-ExecStart=$HOME/.local/bin/trace serve
+ExecStart=$BIN serve
 Restart=always
 RestartSec=5
 
@@ -108,17 +104,87 @@ EOF
   systemctl --user enable --now opentrace.service opentrace-ui.service
   systemctl --user status opentrace.service --no-pager | head -8
 elif [ "$(uname)" = "Darwin" ]; then
-  echo "platform: macOS (launchctl)"
+  echo "platform: macOS (launchd)"
+  mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.local/var/log"
+  cat > "$HOME/Library/LaunchAgents/ai.t27.opentrace.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.t27.opentrace</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$BIN</string>
+    <string>start</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>LANG</key>
+    <string>C.UTF-8</string>
+    <key>PATH</key>
+    <string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key>
+    <string>$HOME</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>$HOME/.local/var/log/trace-proxy.log</string>
+  <key>StandardErrorPath</key>
+  <string>$HOME/.local/var/log/trace-proxy.log</string>
+</dict>
+</plist>
+EOF
+  cat > "$HOME/Library/LaunchAgents/ai.t27.opentrace-ui.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.t27.opentrace-ui</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$BIN</string>
+    <string>serve</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>LANG</key>
+    <string>C.UTF-8</string>
+    <key>PATH</key>
+    <string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key>
+    <string>$HOME</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>$HOME/.local/var/log/trace-ui.log</string>
+  <key>StandardErrorPath</key>
+  <string>$HOME/.local/var/log/trace-ui.log</string>
+</dict>
+</plist>
+EOF
   launchctl bootout gui/$(id -u)/ai.t27.opentrace 2>/dev/null || true
   launchctl bootout gui/$(id -u)/ai.t27.opentrace-ui 2>/dev/null || true
-  launchctl bootstrap gui/$(id -u) "$HOME/Library/LaunchAgents/ai.t27.opentrace.plist" 2>/dev/null \
-    || echo "note: ai.t27.opentrace.plist not installed; start manually: trace start & trace serve &"
+  launchctl bootstrap gui/$(id -u) "$HOME/Library/LaunchAgents/ai.t27.opentrace.plist"
+  launchctl bootstrap gui/$(id -u) "$HOME/Library/LaunchAgents/ai.t27.opentrace-ui.plist"
 else
-  echo "platform: unknown; start manually: trace start & trace serve &"
+  echo "platform: unknown; start manually: $BIN start & $BIN serve &"
 fi
 
-echo "=== 7. Health ==="
+echo "=== 4. Health (lsof + curl) ==="
 sleep 2
-curl -s -m 3 -o /dev/null -w "proxy :4000 -> %{http_code}\n" "http://127.0.0.1:4000/v1/models" || true
+if command -v lsof >/dev/null 2>&1; then
+  echo "-- listeners --"
+  lsof -nP -iTCP:4000 -sTCP:LISTEN 2>/dev/null || echo "  :4000 not listening"
+  lsof -nP -iTCP:8080 -sTCP:LISTEN 2>/dev/null || echo "  :8080 not listening"
+fi
+curl -s -m 3 -o /dev/null -w "proxy :4000 /v1/models -> %{http_code}\n" "http://127.0.0.1:4000/v1/models" || true
 curl -s -m 3 -o /dev/null -w "dashboard :8080 -> %{http_code}\n" "http://127.0.0.1:8080/" || true
 echo "=== DONE: dashboard http://localhost:8080/ ==="

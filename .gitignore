@@ -6,3 +6,8 @@
 /tests/
 journal/
 locks/
+
+# OpenTrace local native binary (arch-specific, e.g. darwin-arm64 v0.3.8).
+# Not committed to git; obtain for this host per docs/OPENTRACE_SETUP.md.
+# SHA256 (darwin-arm64 v0.3.8) bb5dfb7bcada97af7b1e8b00333139fc717f33f4e72d37bc5dd1b4856b14f1e6
+/servers/opentrace/
