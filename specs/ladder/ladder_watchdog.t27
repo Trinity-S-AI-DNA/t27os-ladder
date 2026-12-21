@@ -55,7 +55,7 @@ test agent_state_initial_is_idle {
 // ------------------------------------------------------
 // 2. Invariant: heartbeat is stale if now - last_successful > STALE_TIMEOUT_MS
 test heartbeat_is_stale_when_older_than_threshold {
-    var now : u64 = 200000;
+    var now : u64 = 400000;
     var last : u64 = 50000;
     var stale : bool = (now - last) > STALE_TIMEOUT_MS;
     assert stale == true;
@@ -102,7 +102,15 @@ test retry_backoff_exponential_growth {
         if (delay_ms > RETRY_CAP_MS) { delay_ms = RETRY_CAP_MS; }
         i = i + 1;
     }
-    assert delay_ms == RETRY_CAP_MS; // after 4 iterations: 1000->2000->4000->8000->16000->cap 60000
+    assert delay_ms == 16000; // after 4 iterations: 1000->2000->4000->8000->16000
+    var capped_ms : u64 = delay_ms;
+    var j : u32 = 0;
+    while (j < 2) {
+        capped_ms = capped_ms * 2;
+        if (capped_ms > RETRY_CAP_MS) { capped_ms = RETRY_CAP_MS; }
+        j = j + 1;
+    }
+    assert capped_ms == RETRY_CAP_MS; // after 6 iterations: 16000->32000->64000->cap 60000
 }
 
 // ------------------------------------------------------
