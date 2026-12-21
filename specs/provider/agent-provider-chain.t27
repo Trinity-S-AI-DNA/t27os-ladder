@@ -26,11 +26,26 @@ pub const BREAKER_COOLDOWN_MS : usize = 60000;
 /// Immediate failover on 429 — no backoff wait before next provider
 pub const FAILOVER_IMMEDIATE_ON_429 : bool = true;
 
+/// Provider-level rate limit (shared across all models of one provider)
+pub const PROVIDER_LEVEL_LIMIT : bool = true;
+
+/// Maximum breaker cooldown in milliseconds (upper bound regardless of Retry-After)
+pub const MAX_COOLDOWN_MS : usize = 3600000;
+
+/// Seconds-to-milliseconds multiplier for Retry-After header parsing
+pub const RETRY_AFTER_SECONDS_TO_MS : usize = 1000;
+
 /// Maximum in-flight requests before busy-fallback
 pub const MAX_IN_FLIGHT : usize = 16;
 
 /// Queue timeout for ladder-native slot in milliseconds
 pub const LADDER_QUEUE_TIMEOUT_MS : usize = 60000;
+
+/// Maximum simultaneous ladder-native slot holders
+pub const LADDER_NATIVE_CONCURRENCY : usize = 4;
+
+/// Maximum requests waiting in the bounded ladder-native slot queue
+pub const LADDER_NATIVE_QUEUE_MAX : usize = 64;
 
 /// Number of NVIDIA API keys in the rotation pool
 pub const KEY_POOL_SIZE : usize = 8;
@@ -119,6 +134,12 @@ pub var chain_breakers : [MAX_PROVIDERS]BreakerRecord = [
     MAX_PROVIDERS
 ];
 
+/// Ladder-native slot state
+pub var ladder_slots_in_use : usize = 0;
+pub var ladder_slots_waiting : usize = 0;
+pub var ladder_slots_granted_total : usize = 0;
+pub var ladder_slots_released_total : usize = 0;
+
 // ============================================================================
 // Functions
 // ============================================================================
@@ -174,11 +195,23 @@ pub fn chain_inflight_dec() {
     }
 }
 
-/// Process a 429 rate-limit response — immediate failover, increment breaker
-pub fn chain_handle_429(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize) -> bool {
+/// Process a 429 rate-limit response — immediate failover, increment breaker.
+/// retry_after_ms: provider-requested delay from Retry-After header (0 if absent).
+pub fn chain_handle_429(breakers : *[MAX_PROVIDERS]BreakerRecord, index : usize, now_ms : usize, retry_after_ms : usize) -> bool {
     var opened : bool = breaker_record_failure(breakers, index, now_ms);
     // No backoff wait — immediate transition to next provider
     return opened
+}
+
+/// Process a 503 queue_unavailable — immediate failover to next provider,
+/// no repeat of the same step, no backoff wait. A 503 means the downstream
+/// queue is full or the step cannot accept. Repeating the same step would
+/// just hit the same full queue again. Fail open: mark as soft fail for this
+/// round only (not a breaker failure), return true so caller tries next step.
+pub fn chain_handle_503_queue_unavailable(now_ms : usize) -> bool {
+    // No breaker change: 503 is a transient queue condition, not provider
+    // failure. Return true so the chain moves to the next step immediately.
+    return true
 }
 
 /// Process a 404/401 — permanent failure, mark provider as failed
@@ -242,6 +275,49 @@ pub fn key_reset_minute_counters(keys : *[KEY_POOL_SIZE]KeyRecord) {
             fails = keys[i].fails
         };
         i = i + 1;
+    }
+}
+
+/// Take a ladder-native slot without waiting. Returns false at capacity;
+/// a refused acquire does not touch any counter.
+pub fn ladder_slot_acquire_now() -> bool {
+    if (ladder_slots_in_use >= LADDER_NATIVE_CONCURRENCY) {
+        return false
+    }
+    ladder_slots_in_use = ladder_slots_in_use + 1;
+    ladder_slots_granted_total = ladder_slots_granted_total + 1;
+    return true
+}
+
+/// Enqueue one request waiting for a ladder-native slot. Returns false when
+/// the bounded queue is full (queue_overflow); counters are unchanged on refusal.
+pub fn ladder_slot_enqueue() -> bool {
+    if (ladder_slots_waiting >= LADDER_NATIVE_QUEUE_MAX) {
+        return false
+    }
+    ladder_slots_waiting = ladder_slots_waiting + 1;
+    return true
+}
+
+/// Grant one queued waiter a slot. This is the ONLY place a waiter's slot is
+/// counted (one ++ per grant; the waiter's resolve must not increment again).
+/// Returns false and leaves all counters unchanged when no grant is possible.
+pub fn ladder_slot_grant() -> bool {
+    if (ladder_slots_waiting == 0 || ladder_slots_in_use >= LADDER_NATIVE_CONCURRENCY) {
+        return false
+    }
+    ladder_slots_waiting = ladder_slots_waiting - 1;
+    ladder_slots_in_use = ladder_slots_in_use + 1;
+    ladder_slots_granted_total = ladder_slots_granted_total + 1;
+    return true
+}
+
+/// Release one held slot (the -- paired with acquire_now/grant). Clamped at
+/// zero: an extra release with no held slot is a no-op and counts nothing.
+pub fn ladder_slot_release() {
+    if (ladder_slots_in_use > 0) {
+        ladder_slots_in_use = ladder_slots_in_use - 1;
+        ladder_slots_released_total = ladder_slots_released_total + 1;
     }
 }
 
@@ -337,18 +413,18 @@ test "chain_handle_429_immediate_failover" {
     ];
     var now_ms : usize = 5000;
 
-    var opened : bool = chain_handle_429(&breakers, 0, now_ms);
+    var opened : bool = chain_handle_429(&breakers, 0, now_ms, 0);
     assert(opened == false);  // first failure, not yet threshold
     assert(breakers[0].fails == 1);
     assert(breakers[0].state == .healthy);
 
     // Second failure
-    var opened2 : bool = chain_handle_429(&breakers, 0, now_ms);
+    var opened2 : bool = chain_handle_429(&breakers, 0, now_ms, 0);
     assert(opened2 == false);
     assert(breakers[0].fails == 2);
 
     // Third failure — breaker opens, immediate failover (no wait)
-    var opened3 : bool = chain_handle_429(&breakers, 0, now_ms);
+    var opened3 : bool = chain_handle_429(&breakers, 0, now_ms, 0);
     assert(opened3 == true);
     assert(breakers[0].state == .cooling);
 }

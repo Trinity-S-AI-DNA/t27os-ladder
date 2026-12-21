@@ -1,0 +1,42 @@
+# Free OpenCode Zen models as a DSH provider.
+#
+# The models are served by the local facade ai.t27.zen
+# (~/.t27os/bin/opencode-zen-facade.mjs, loopback 127.0.0.1:3132), because Zen
+# free models answer only through the OpenCode client: a raw key on
+# https://opencode.ai/inference returns 401 (measured 2026-11-24), and the
+# facade reaches them through the local OpenCode service instead.
+#
+# Read the limitation before routing real work here: the facade is TEXT ONLY.
+# The upstream primitive carries no tool calling, so a model reached through it
+# cannot edit files or run commands -- it is for subagents, summaries, reviews
+# and drafting, not for the main coding loop.
+#
+# Apply after the ladder overlay:
+#   dsh --profile web --patch <ladder>/dsh/t27-godmode.patch.yml \
+#                      --patch <this file> --port 3080 --no-open
+#
+# NOTE: opencode-free provider is now merged into t27-godmode.patch.yml's
+# llm-pi-ai entry, so this file does NOT redefine llm-pi-ai. Keeping only
+# subagent-model-selection-settings here avoids DSH replacing the whole
+# providers map when this overlay is applied after godmode.
+
+# Subagents may be pointed at the free models explicitly.
+- id: subagent-model-selection-settings
+  name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
+  config:
+    enabled: true
+    allowedModels:
+      - provider: t27-ladder
+        model: glm-4.7-flash
+      - provider: t27-ladder
+        model: glm-4.5-flash
+      - provider: t27-ladder
+        model: gemma4:31b-cloud
+      - provider: t27-ladder
+        model: glm-5.3-flash
+      - provider: ollama
+        model: gemma4:31b-cloud
+      - provider: opencode-free
+        model: deepseek-v4.1-flash-free
+      - provider: opencode-free
+        model: flint-40b-free

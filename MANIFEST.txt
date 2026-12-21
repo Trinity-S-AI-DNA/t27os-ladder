@@ -1,0 +1,61 @@
+T27 Ladder + GODMODE kit -- what this is
+========================================
+
+Version              1.0.0
+Built                2026-11-24
+Host                 macOS arm64 (Darwin), Apple clang 21.0.0
+Repository           Trinity-S-AI-DNA/t27 (the owner's t27 repository)
+
+Source
+------
+Ladder specs         specs/t27os/ladder.t27
+                     specs/t27os/ladder_serve.t27
+Ladder build commit  01a2598cbf59  ("t27os-ladder-8mib-timeouts", swap 5 of the live chain)
+Key manager spec     specs/t27os/keys.t27  (the one key manager; storage is the macOS Keychain)
+GODMODE laws         specs/godmode/*.t27  (13 specs; the approval, evidence and idempotence laws)
+DSH side             the patch grammar of @deepseek-ai/dsh-llm-pi-ai, dsh-agent-default-model and
+                     dsh-permission-presets; the overlay was composed and verified against the
+                     DSH CLI, not written from memory
+
+Artifacts
+---------
+ladder/ladder-native                Mach-O 64-bit executable arm64, 136752 bytes
+                                    sha256 d6e90ddbe6e2b5ed11360c8c00e37696d5ebaa436c48c273660598b461f915f9
+ladder/ai.t27.ladder.plist.template launchd service, __HOME__ placeholder
+ladder/KNOWN_GOOD.md                release chain, rollback path, serving rules
+dsh/t27-godmode.patch.yml           DSH profile overlay (providers, default model, permission preset)
+dsh/GODMODE.md                      the operating rules; installed as $DSH_HOME/AGENTS.md
+verify.sh                           the smoke test
+INSTALL.md                          install guide
+SHA256SUMS                          sha256 of every file in the kit
+
+Verification (measured on the build machine, 2026-11-24)
+-------------------------------------------------------
+1. ladder binary      sha256 of the copy == sha256 of the owner's live binary
+                      ~/.t27os/bin/ladder-native (both d6e90ddb...)
+2. ladder service     the shipped binary started on 127.0.0.1:31311 (never on the production
+                      3131) answered GET /health with 200 in 6.1 s:
+                      {"ok":true,"rungs":["nvidia","zai","openrouter","ollama"],...}
+                      the key counts it reported (nvidia 4, zai 5, openrouter 1, ollama 0) are
+                      read from THIS machine's Keychain; a target machine with no keys answers
+                      the same shape with keys 0 and every rung unwired
+3. DSH overlay        the DSH CLI composed the profile with the overlay applied:
+                        agent-default-model -> provider t27-ladder, model glm-5.3-flash
+                        llm-pi-ai -> providers t27-ladder, auto, nvidia, zai
+                        permission -> defaultPreset danger-full-access
+4. smoke test         ./verify.sh -> "RESULT: all executed checks passed" (exit 0)
+
+Secrets
+-------
+No credential, key value or session state is in this kit. The ladder reads provider keys from
+the target machine's macOS Keychain (service "ai.t27.os", account = provider name). The overlay
+references the direct routes by environment variable (NVIDIA_API_KEY_1, DSH_ZAI_KEY) only.
+
+Known limits
+------------
+- macOS arm64 only. The ladder sources are in the t27 repository for other platforms.
+- The ladder serves one request at a time: a long call occupies the single worker and /health
+  queues behind it. That is the design of the native serve loop, not a hang.
+- The ladder is loopback only (127.0.0.1). Never expose it publicly.
+- The DSH runtime is NOT in this kit; it ships as the separate dsh-release-0.2.2-alpha.2 kit.
+- This kit is a distribution artifact. Nothing in it is committed to the t27 repository.
