@@ -1,0 +1,14 @@
+{
+  "name": "@opentraceai/trace-darwin-x64",
+  "version": "0.3.8",
+  "description": "macOS x64 binary for @opentraceai/trace",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jmamda/OpenTrace.git"
+  },
+  "os": ["darwin"],
+  "cpu": ["x64"],
+  "files": ["bin"],
+  "publishConfig": { "access": "public" }
+}

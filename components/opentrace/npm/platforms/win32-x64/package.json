@@ -1,0 +1,14 @@
+{
+  "name": "@opentraceai/trace-win32-x64",
+  "version": "0.3.8",
+  "description": "Windows x64 binary for @opentraceai/trace",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jmamda/OpenTrace.git"
+  },
+  "os": ["win32"],
+  "cpu": ["x64"],
+  "files": ["trace.exe"],
+  "publishConfig": { "access": "public" }
+}

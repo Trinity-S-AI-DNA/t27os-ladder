@@ -1,0 +1,14 @@
+{
+  "name": "@opentraceai/trace-linux-arm64",
+  "version": "0.3.8",
+  "description": "Linux ARM64 binary for @opentraceai/trace",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jmamda/OpenTrace.git"
+  },
+  "os": ["linux"],
+  "cpu": ["arm64"],
+  "files": ["bin"],
+  "publishConfig": { "access": "public" }
+}
