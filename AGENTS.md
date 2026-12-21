@@ -13,6 +13,7 @@
 - **Before deleting a checkout:** `git status` must be clean and `git log origin/HEAD..HEAD` must be empty (everything pushed).
 - **w3070 under repair and excluded.** No work on w3070 without explicit owner confirmation.
 - **VPS quota:** `~/agent-files/` capped at 100 GiB; archives older than 30 days are subject to cleanup.
+- **Git hygiene — commit and push your work.** Before every stop and after each completed step: `git status`; commit only your own files by name (never `git add -A`); commit-message style `type(area): what was done`; `git push` the branch, no `--force`. The working copy must be clean when you stop. Do not commit or delete other agents' / pre-existing changes — list them separately instead. Put failed experiments in a separate commit or a `wip/…` branch; never leave them as untracked files.
 
 Operating law for this repository. GODMODE is ON for this installation
 (`~/.dsh/AGENTS.md` is the installation-wide policy set); this file carries
