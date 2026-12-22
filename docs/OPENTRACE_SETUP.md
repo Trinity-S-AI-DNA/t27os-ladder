@@ -14,22 +14,34 @@ OpenTrace — локальная прокси-надстройка над LLM-в
   голову записывается в трейс-БД функцией `sendTraceEvent` (provider, model,
   status, latency, `agent_name` из заголовка `x-trace-agent`).
 
-## Архитектура на Mac (как сейчас работает)
+## Архитектура на Mac (с 2026-12-22: фронт-прокси)
 
 ```
 DSH / opencode / agents
    │
-   ├── t27-ladder provider → :3133 (ladder-reallm head)
-   │      ├── nvidia → direct (traced via sendTraceEvent)
-   │      ├── zen    → direct (traced via sendTraceEvent)
-   │      └── reallm → :4000 (OpenTrace proxy, traced by proxy)
-   │
-   └── fallback → :3134 (ladder-buffer) → :3131 (ladder-native)
-                                            └── zai rung (traced via ladder log)
+   └── t27-ladder / auto provider → :4000 (OpenTrace proxy, полный трейс)
+          │
+          └── upstream: ladder-reallm head :3133
+                 ├── nvidia → direct (sendTraceEvent → trace.db)
+                 ├── zen    → direct (sendTraceEvent)
+                 ├── reallm → https://reallm.reactotron.ru (direct, с 2026-12-22)
+                 └── fallback → :3134 (ladder-buffer) → :3131 (ladder-native)
 
-OpenTrace proxy: :4000 → upstream (reallm.reactotron.ru)
+OpenTrace proxy: :4000 → upstream http://127.0.0.1:3133
 OpenTrace dashboard: :8080 → reads ~/.trace/trace.db
 ```
+
+**Инвариант против петли:** прокси `:4000` указывает на голову ладдера `:3133`,
+поэтому ни один ранг головы не имеет права ссылаться обратно на `:4000`.
+До 2026-12-22 ранг reallm ходил через `:4000` (REALLM_URL в
+`~/.t27os/bin/ladder-reallm.mjs`); при перевороте прокси «лицом к агентам» это
+стало бы бесконечным циклом, поэтому REALLM_URL переведён на прямой
+`https://reallm.reactotron.ru/v1/chat/completions`.
+
+Атрибуция агентов: OpenTrace поглощает заголовок `x-trace-agent` и **не**
+пересылает его upstream, поэтому в строках самого прокси (`uuid`-id) стоит
+реальный агент (`dsh`, `opencode`, …), а в `evt-`-строках головы ладдера —
+её локальный дефолт. Источник атрибуции — строки прокси.
 
 ## Установка на новый хост (fornex / VPS / другой Mac)
 
@@ -75,18 +87,21 @@ env -i ./servers/opentrace/trace --help
 ```toml
 [start]
   port         = 4000
-  upstream     = "https://reallm.reactotron.ru"   # или другой upstream
-  db_path      = "~/.trace/trace.db"
-  retention_days = 90
+  bind         = "127.0.0.1"
+  upstream     = "http://127.0.0.1:3133"   # фронт-прокси → голова ладдера
+  retention_days = 30                       # диск Mac тесен; на VPS тоже 30
+  redact_fields  = ["messages"]             # тела промптов не хранятся в trace.db
 
-# Опциональные маршруты по префиксу пути (для разных провайдеров через один порт)
-# [routes]
-#   "/v1/nvidia" = "https://integrate.api.nvidia.com/v1"
-#   "/v1/zen"    = "https://opencode.ai/zen/v1"
+# Маршруты [[start.routes]] в 0.3.8 не работают (см. «Ограничения») — не использовать.
+# Ключ db_path не существует (удалён после ревью 2026-12-21).
 
 [serve]
   port = 8080
 ```
+
+Ключи `retention_days` и `redact_fields` должны стоять именно в секции `[start]`:
+если написать их после `[[start.routes]]`, TOML отнесёт их к последнему роуту,
+и глобально они действовать не будут (ошибка в конфиге до 2026-12-22).
 
 ### 3. Запустить прокси и дашборд
 
@@ -107,8 +122,8 @@ lsof+curl. В рантайме node/npm не используются.
 ```bash
 # порт слушает
 lsof -nP -iTCP:4000 -sTCP:LISTEN            # Linux: ss -ltn | grep :4000
-# прокси отвечает: 401 = поднят и ждёт auth, 000 = не поднят
-curl -s -m 3 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:4000/v1/models
+# прокси отвечает: 200 = поднят (auth не настроен, слушает только 127.0.0.1)
+curl -s -m 3 http://127.0.0.1:4000/_trace/health
 curl -s -m 3 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/
 ```
 
@@ -138,31 +153,23 @@ sha256sum ~/.local/bin/trace             # Linux
 
 ## Как направить клиентов через OpenTrace
 
-### DSH / клиенты ладдера
+### DSH / клиенты ладдера (с 2026-12-22 — через фронт-прокси)
 
-DSH уже ходит через голову ладдера (:3133), которая сама пишет события в трейс-БД.
-Клиенту достаточно добавить заголовок `x-trace-agent: <имя агента>`:
+Клиент указывает `baseURL: http://127.0.0.1:4000/v1` — вызов попадает в
+дашборд целиком (запрос, ответ, токены, стоимость), затем прокси передаёт его
+голове ладдера `:3133`, которая ведёт ротацию бесплатных рангов.
 
-```
-x-trace-agent: dsh
-x-trace-agent: opencode
-x-trace-agent: hermes
-```
+- DSH: провайдеры `t27-ladder` и `auto` в
+  `t27kit/t27-ladder-godmode-v1.0.0/dsh/t27-godmode.patch.yml` (каноническая
+  копия — `dsh/t27-godmode.patch.yml` в этом репозитории) указывают на
+  `http://127.0.0.1:4000/v1` и несут `headers: { x-trace-agent: dsh }`.
+  Дефолтная модель DSH — `auto/auto` (ротация всех бесплатных рангов).
+- opencode: провайдер `t27-ladder` в `~/.config/opencode/opencode.json` —
+  `baseURL: http://127.0.0.1:4000/v1`, `headers: { x-trace-agent: opencode }`,
+  дефолт `"model": "t27-ladder/auto"`.
 
-В `~/.config/opencode/opencode.json` для провайдера:
-
-```json
-{
-  "provider": {
-    "t27-ladder": {
-      "options": {
-        "baseURL": "http://127.0.0.1:3133/v1",
-        "headers": { "x-trace-agent": "opencode" }
-      }
-    }
-  }
-}
-```
+Заголовок `x-trace-agent` прокси поглощает (в upstream не передаёт), поэтому
+голова ладдера в своих `evt-`-строках агента не видит — это ожидаемо.
 
 ### Прямые вызовы провайдеров (мимо ладдера)
 
@@ -249,6 +256,7 @@ systemctl --user status opentrace.service
 | Путь | Назначение |
 |------|------------|
 | `~/.trace/trace.db` | SQLite база захваченных вызовов |
-| `~/.config/trace/config.toml` | Конфиг прокси (порт, upstream, маршруты) |
+| `~/.config/trace/config.toml` | Конфиг прокси (порт, upstream, retention, redact) |
 | `~/.config/opencode/opencode.json` | Конфиг opencode (провайдеры, baseURL, заголовки) |
-| `~/.dsh/profiles/web/cordis.patch.yml` | DSH провайдеры (t27-ladder → :3133) |
+| `~/t27kit/t27-ladder-godmode-v1.0.0/dsh/t27-godmode.patch.yml` | DSH провайдеры (t27-ladder, auto → :4000) |
+| `~/.t27os/bin/ladder-reallm.mjs` | Голова ладдера (ранги; reallm — прямой https с 2026-12-22) |

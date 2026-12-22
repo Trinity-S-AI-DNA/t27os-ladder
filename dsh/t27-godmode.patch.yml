@@ -4,8 +4,9 @@
 #
 #   dsh --profile web --patch /path/to/t27-ladder-godmode-v1.0.0/dsh/t27-godmode.patch.yml web
 #
-# The overlay assumes the T27 Ladder listens on 127.0.0.1:3131 (see ladder/ and
-# INSTALL.md). It carries no credential: every key is referenced by name.
+# The overlay assumes OpenTrace (:4000) fronts the T27 Ladder head
+# (127.0.0.1:3133): DSH -> :4000 (traced) -> ladder -> free rungs. It carries
+# no credential: every key is referenced by name.
 #
 # What it changes, against the shipped web profile:
 #   llm-pi-ai          the provider map (the shipped profile has none)
@@ -43,6 +44,8 @@
         api: openai-completions
         baseURL: http://127.0.0.1:3133/v1
         apiKeyEnv: T27_LADDER_API_KEY
+        headers:
+          x-trace-agent: dsh
         # pi-ai stream idle timeout defaults to 300000 ms (5 min). Slow rungs
         # (zai 20–52 s, nvidia up to 139 s) can exceed that while the ladder
         # is single-worker and the buffer queues. Match cordis's 1-hour values
@@ -62,6 +65,8 @@
         api: openai-completions
         baseURL: http://127.0.0.1:3133/v1
         apiKeyEnv: T27_LADDER_API_KEY
+        headers:
+          x-trace-agent: dsh
         streamIdleTimeoutMs: 3600000  # 1 hour — same reason as t27-ladder
         timeoutMs: 3600000            # HTTP timeout (1 hour)
         models:
@@ -69,6 +74,7 @@
             name: "AUTO (all free rotation)"
             contextWindow: 131072
             maxTokens: 8192
+      
       # NVIDIA free tier, direct. The key comes from the process environment.
       nvidia:
         displayName: NVIDIA (free tier)
@@ -161,8 +167,8 @@
 
 - id: agent-default-model
   config:
-    provider: t27-ladder
-    model: glm-5.3-flash
+    provider: auto
+    model: auto
 
 - id: permission
   config:
