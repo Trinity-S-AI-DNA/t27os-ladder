@@ -6,3 +6,7 @@
 /tests/
 journal/
 locks/
+
+# runtime output (not source)
+.t27os-run/
+*.lock
