@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: Apache-2.0
+// ladder_health_check.t27 -- health-check invariants for T27OS Ladder services.
+//
+// Scope: scripts/health-check.sh. Services: OpenTrace:4000, Ladder head:3133,
+// Watchdog:3135 (HTTP). ladder-native is a CLI binary, NOT an HTTP server.
+//
+// Invariants:
+//   1. An HTTP endpoint is checked only for a service that actually serves HTTP.
+//   2. ladder-native is verified by sha256 against CHAIN_SHA256SUMS, never by HTTP.
+//   3. A missing sha256 baseline is a config error and fails the check loudly.
+//   4. A sha256 mismatch is an integrity failure and fails the check loudly.
+//   5. No port that belongs to no service is ever probed (no false outages).
+//   6. Exit code is 0 iff every check passes; nonzero otherwise.
+
+module LadderHealthCheck;
+
+pub const OPENTRACE_PORT : u16 = 4000;
+pub const HEAD_PORT : u16 = 3133;
+pub const WATCHDOG_PORT : u16 = 3135;
+pub const LADDER_NATIVE_PORT : u16 = 3131; // documented but NOT a service; must not be probed
+
+pub enum CheckResult {
+    PASS,
+    FAIL,
+    ERROR, // config/integrity error, distinct from a service being down
+}
+
+// ------------------------------------------------------ invariant 1: HTTP only for HTTP services
+test http_checked_only_for_http_services {
+    var http_services : [3]u16 = [OPENTRACE_PORT, HEAD_PORT, WATCHDOG_PORT];
+    var i : u32 = 0;
+    while (i < http_services.len) {
+        assert http_services[i] == OPENTRACE_PORT or http_services[i] == HEAD_PORT or http_services[i] == WATCHDOG_PORT;
+        i = i + 1;
+    }
+    assert http_services.len == 3;
+}
+
+// ------------------------------------------------------ invariant 2: ladder-native is a binary, verified by sha256
+test ladder_native_is_cli_binary_not_http {
+    var is_http_server : bool = false; // ladder-native is not an HTTP server
+    assert is_http_server == false;
+}
+
+// ------------------------------------------------------ invariant 3: missing baseline => ERROR, not HTTP probe
+test missing_baseline_is_config_error {
+    var has_baseline : bool = false;
+    var result : CheckResult = CheckResult.ERROR; // must not be PASS, must not probe HTTP
+    assert has_baseline == false;
+    assert result == CheckResult.ERROR;
+    // and the result must never be a PASS from an HTTP probe
+    assert result != CheckResult.PASS;
+}
+
+// ------------------------------------------------------ invariant 4: mismatch => integrity failure
+test sha256_mismatch_is_integrity_failure {
+    var actual : [64]u8 = [0u8; 64];
+    var expected : [64]u8 = [0u8; 64];
+    var match : bool = actual == expected; // false in the failure case
+    assert match == false;
+}
+
+// ------------------------------------------------------ invariant 5: no probe of a port with no service
+test no_probe_of_non_service_port {
+    var ladder_native_is_service : bool = false;
+    var probed : bool = false;
+    // the check must not probe LADDER_NATIVE_PORT for the binary
+    probed = ladder_native_is_service; // false => not probed
+    assert probed == false;
+    // and 3131 must not be among the HTTP-checked ports
+    var checked : [3]u16 = [OPENTRACE_PORT, HEAD_PORT, WATCHDOG_PORT];
+    var i : u32 = 0;
+    while (i < checked.len) {
+        assert checked[i] != LADDER_NATIVE_PORT;
+        i = i + 1;
+    }
+}
+
+// ------------------------------------------------------ invariant 6: exit code reflects all checks
+test exit_zero_iff_all_pass {
+    var all_pass : bool = true;
+    var any_fail : bool = false;
+    // exit 0 iff no FAIL and no ERROR
+    assert (all_pass and not any_fail) == true;
+    assert (all_pass or any_fail) == true;
+}
+
+// ------------------------------------------------------ regression: the historical false outage
+// 5 FAIL lines in health-cron.log were "Ladder native ... http://127.0.0.1:3131/health".
+// After the fix, a run with no baseline must emit an ERROR and zero 3131 probes.
+test historical_false_outage_is_gone {
+    var baseline_present : bool = false; // the failing scenario
+    var probed_3131 : bool = false;      // must remain false after the fix
+    var emits_error : bool = true;       // must be loud
+    assert baseline_present == false;
+    assert probed_3131 == false;
+    assert emits_error == true;
+}

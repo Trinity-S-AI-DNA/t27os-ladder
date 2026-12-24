@@ -1,0 +1,16 @@
+# Pareto analysis — data-backed (generated, not hand-written)
+# generated: 2026-12-24T07:36:23Z
+# source: /Users/playra/t27os-ladder/.t27os-run/health-cron.log (528 lines, 66 health-check runs, 7 FAIL lines)
+#
+## Failure categories (by count)
+  5   71.4%  false-positive: HTTP probe of CLI binary on non-service port
+      example: http://127.0.0.1:3131/health
+  2   28.6%  infra: OpenTrace endpoint unavailable
+      example: http://127.0.0.1:4000/
+
+## Pareto reading
+- Largest single category: 'false-positive: HTTP probe of CLI binary on non-service port' (5/7, 71.4%)
+- No single category reaches 80%; fix the top 2-3 categories together.
+- NOTE: the log has no timestamps, so this is a count-based Pareto,
+  not a time-ordered one. Adding run timestamps to health-check.sh is the
+  follow-up that makes it temporal.
