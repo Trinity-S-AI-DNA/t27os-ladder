@@ -33,7 +33,29 @@ echo
 check_health "OpenTrace"   "http://127.0.0.1:$OPENTRACE_PORT/"
 check_health "Ladder head" "http://127.0.0.1:$HEAD_PORT/health"
 check_health "Watchdog"    "http://127.0.0.1:$WATCHDOG_PORT/health"
-check_health "Ladder native" "http://127.0.0.1:$LADDER_PORT/health"
+
+# Ladder native: CLI binary, not HTTP server.
+# Validate sha256 against CHAIN_SHA256SUMS. A missing baseline is a config
+# error and must NEVER fall back to an HTTP probe on LADDER_PORT: that port
+# belongs to no service, so it always fails and produces a false outage
+# (this is what produced the historical "3131" failures in health-cron.log).
+LADDER_BIN="$REPO_ROOT/releases/t27os-ladder-512k-caps/ladder-native"
+if [[ -f "$LADDER_BIN" ]]; then
+  LADDER_SHA="$(shasum -a 256 "$LADDER_BIN" | awk '{print $1}')"
+  EXPECTED_SHA="$(grep ' ladder-native$' "$REPO_ROOT/releases/CHAIN_SHA256SUMS" 2>/dev/null | awk '{print $1}' || true)"
+  if [[ -n "$EXPECTED_SHA" && "$LADDER_SHA" == "$EXPECTED_SHA" ]]; then
+    printf '  PASS: Ladder native (CLI binary, sha256 verified, HTTP check N/A)\n'
+  elif [[ -n "$EXPECTED_SHA" && "$LADDER_SHA" != "$EXPECTED_SHA" ]]; then
+    err "ladder-native sha256 ($LADDER_SHA) mismatch CHAIN_SHA256SUMS ($EXPECTED_SHA) — integrity issue"
+    FAILURES=$((FAILURES + 1))
+  else
+    err "ladder-native: no sha256 baseline in CHAIN_SHA256SUMS — integrity cannot be verified (refusing HTTP probe of port $LADDER_PORT, which is not a service)"
+    FAILURES=$((FAILURES + 1))
+  fi
+else
+  printf '  FAIL: ladder-native not found\n'
+  FAILURES=$((FAILURES + 1))
+fi
 
 echo
 if [[ $FAILURES -eq 0 ]]; then
