@@ -38,24 +38,45 @@ def main() -> int:
         return 2
 
     lines = LOG.read_text(errors="replace").splitlines()
-    fails = []
+
+    # Track the current run timestamp from "### run <ISO> rc=N" banners so failures
+    # can be placed in time. Lines before the first banner are "legacy" (untimed).
+    RUN_RE = re.compile(r"^### run (\S+) rc=(\d+)")
+    fails = []  # (svc, detail, line, run_ts_or_None)
+    current_ts = None
+    run_count = 0
     for ln in lines:
+        rm = RUN_RE.match(ln)
+        if rm:
+            current_ts = rm.group(1)
+            run_count += 1
+            continue
         m = FAIL_RE.search(ln)
         if m:
-            fails.append((m.group("svc").strip(), m.group("detail") or "", ln))
+            fails.append((m.group("svc").strip(), m.group("detail") or "", ln, current_ts))
 
     total_fails = len(fails)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     groups = Counter()
     examples = {}
-    for svc, detail, _ in fails:
+    for svc, detail, _ln, _ts in fails:
         cat = classify(svc, detail)
         groups[cat] += 1
         examples.setdefault(cat, detail)
 
-    # Health-check runs = number of "Проверка /health" banners (one per invocation)
-    runs = sum(1 for ln in lines if "Проверка /health" in ln or "==> Проверка" in ln)
+    # Runs = timestamped banners, or legacy "Проверка /health" banners for old logs.
+    if run_count:
+        runs = run_count
+    else:
+        runs = sum(1 for ln in lines if "Проверка /health" in ln or "==> Проверка" in ln)
+
+    # Time-ordered view: failures per run timestamp (legacy = None bucket).
+    by_run = Counter()
+    for _svc, _detail, _ln, ts in fails:
+        by_run[ts or "__legacy__"] += 1
+    legacy_fails = by_run.get("__legacy__", 0)
+    timed_failing_runs = sum(1 for ts in by_run if ts != "__legacy__")
 
     out = []
     out.append("# Pareto analysis — data-backed (generated, not hand-written)")
@@ -82,9 +103,19 @@ def main() -> int:
                 out.append("- 80/20 holds for the top category: fixing it removes the majority of logged failures.")
             else:
                 out.append("- No single category reaches 80%; fix the top 2-3 categories together.")
-        out.append("- NOTE: the log has no timestamps, so this is a count-based Pareto,")
-        out.append("  not a time-ordered one. Adding run timestamps to health-check.sh is the")
-        out.append("  follow-up that makes it temporal.")
+        out.append("")
+        out.append("## Time-ordered (failures per run)")
+        if timed_failing_runs or legacy_fails:
+            out.append(f"- Timestamped runs in log: {run_count}; runs with timestamped failures: {timed_failing_runs}; legacy untimed failures: {legacy_fails}")
+            out.append("- Failures by run (newest last):")
+            for ts in sorted(by_run, reverse=True)[:10]:
+                label = "legacy (no timestamp)" if ts == "__legacy__" else ts
+                out.append(f"  {by_run[ts]:3d}  {label}")
+            if timed_failing_runs and legacy_fails:
+                out.append("- NOTE: legacy lines predate run banners and cannot be placed in time;")
+                out.append("  new runs are timestamped, so this becomes fully temporal going forward.")
+        else:
+            out.append("- (no failures to place in time)")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(out) + "\n")

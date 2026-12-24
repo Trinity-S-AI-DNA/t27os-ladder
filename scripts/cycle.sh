@@ -29,13 +29,25 @@ trap 'rm -rf "$LOCK"' EXIT
 
 echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] === cycle start ===" >> "$LOG"
 
-if bash "$REPO_ROOT/scripts/health-check.sh" "${HOME}/.t27-vault/llm.env" >> "$LOG" 2>&1; then
-  echo "[$(date -u +%H:%M:%SZ)] health: PASS" >> "$LOG"
+RUN_TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+HEALTH_OUT="$(bash "$REPO_ROOT/scripts/health-check.sh" "${HOME}/.t27-vault/llm.env" 2>&1)" && HRC=0 || HRC=$?
+
+# Append this run to the canonical log the Pareto reads, with a timestamp banner,
+# so the analysis is time-ordered and never stale. (Previously health output went
+# only to cycle.log while the Pareto read health-cron.log -> stale analysis.)
+{
+  printf '### run %s rc=%s\n' "$RUN_TS" "$HRC"
+  printf '%s\n' "$HEALTH_OUT"
+  printf '### end %s\n' "$RUN_TS"
+} >> "$RUN/health-cron.log"
+
+if [[ "$HRC" -eq 0 ]]; then
+  echo "[$RUN_TS] health: PASS" >> "$LOG"
 else
-  echo "[$(date -u +%H:%M:%SZ)] health: FAIL (see above)" >> "$LOG"
+  echo "[$RUN_TS] health: FAIL (see health-cron.log)" >> "$LOG"
 fi
 
 python3 "$REPO_ROOT/scripts/pareto-analysis.py" "$RUN/health-cron.log" >> "$LOG" 2>&1 || \
-  echo "[$(date -u +%H:%M:%SZ)] pareto: error" >> "$LOG"
+  echo "[$RUN_TS] pareto: error" >> "$LOG"
 
 echo "[$(date -u +%H:%M:%SZ)] === cycle end ===" >> "$LOG"
