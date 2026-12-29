@@ -17,11 +17,13 @@
 
 module LadderRelease;
 
-pub const RELEASE_MAJOR : u32 = 1;
-pub const RELEASE_MINOR : u32 = 2;
+pub const RELEASE_MAJOR : u32 = 0;
+pub const RELEASE_MINOR : u32 = 3;
 pub const RELEASE_PATCH : u32 = 0;
 
-pub const RELEASE_VERSION : str = "1.2.0";
+pub const RELEASE_VERSION : str = "0.3.0";
+
+pub const RELEASE_BUILD : u32 = 1430;
 
 pub const LADDER_NATIVE_SHA256 : str = "905266dbb73bcd930ff048fda7c30ec0758de05315c855745c08b64783bc67a5";
 

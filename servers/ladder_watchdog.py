@@ -325,7 +325,7 @@ def главный_цикл() -> None:
                 тик()
             except Exception as e:
                 лог(f"ошибка тика сторожевого пса: {e}")
-            текущее_время_мс() / 1000.0
+            time.sleep(ИНТЕРВАЛ_СЕРДЕЧНОГО_БИТ_МС / 1000.0)
 
     поток = threading.Thread(target=цикл_тиков, daemon=True)
     поток.start()

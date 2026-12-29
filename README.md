@@ -79,6 +79,8 @@ make down
 
 - **Endpoint:** `https://open.bigmodel.cn/api/paas/v4/chat/completions`
 - **Working keys (6 new + 1 existing):**
+
+- **Endpoint 1 (primary):** `http://localhost:4000/api/coding/paas/v4/chat/completions` (Coding Plan quota, quota may be exhausted, 429 possible)
   - `ZAI_KEY_1` — glm-4.5-flash ✅
   - `ZAI_KEY_2` — glm-4.5-flash + glm-4.7-flash ✅
   - `ZAI_KEY_3` — glm-4.5-flash ✅

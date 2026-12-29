@@ -33,7 +33,32 @@ echo
 check_health "OpenTrace"   "http://127.0.0.1:$OPENTRACE_PORT/"
 check_health "Ladder head" "http://127.0.0.1:$HEAD_PORT/health"
 check_health "Watchdog"    "http://127.0.0.1:$WATCHDOG_PORT/health"
-check_health "Ladder native" "http://127.0.0.1:$LADDER_PORT/health"
+
+# Ladder native: CLI binary, not HTTP server.
+# Validate sha256 against CHAIN_SHA256SUMS instead of HTTP check.
+LADDER_BIN="$REPO_ROOT/releases/t27os-ladder-512k-caps/ladder-native"
+if [[ -f "$LADDER_BIN" ]]; then
+  LADDER_SHA="$(shasum -a 256 "$LADDER_BIN" | awk '{print $1}')"
+  EXPECTED_SHA="$(grep ' ladder-native$' "$REPO_ROOT/releases/CHAIN_SHA256SUMS" 2>/dev/null | awk '{print $1}' || true)"
+  if [[ -n "$EXPECTED_SHA" ]] && [[ "$LADDER_SHA" == "$EXPECTED_SHA" ]]; then
+    printf '  PASS: Ladder native (CLI binary, sha256 verified, HTTP check N/A)\n'
+  elif [[ -n "$EXPECTED_SHA" ]] && [[ "$LADDER_SHA" != "$EXPECTED_SHA" ]]; then
+    err "ladder-native sha256 ($LADDER_SHA) mismatch CHAIN_SHA256SUMS ($EXPECTED_SHA) — integrity issue"
+    FAILURES=$((FAILURES + 1))
+  else
+    # No CHAIN_SHA256SUMS entry — attempt HTTP check (will likely FAIL for CLI binary)
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --connect-timeout 2 "http://127.0.0.1:$LADDER_PORT/health" 2>/dev/null || echo '000000')"
+    if [[ "$code" == "200" ]]; then
+      printf '  PASS: Ladder native (HTTP %s)\n' "$code"
+    else
+      printf '  FAIL: Ladder native (HTTP %s, expected 200)\n' "$code"
+      FAILURES=$((FAILURES + 1))
+    fi
+  fi
+else
+  printf '  FAIL: ladder-native not found\n'
+  FAILURES=$((FAILURES + 1))
+fi
 
 echo
 if [[ $FAILURES -eq 0 ]]; then

@@ -46,7 +46,7 @@ check "specs/provider/agent-provider-chain.t27 существует" "[[ -f '$RE
 
 # --- 3. Vault файл существует и права 600 ---
 check "Vault файл существует" "[[ -f '$VAULT_ENV' ]]"
-VAULT_PERMS="$(stat -f '%Lp' '$VAULT_ENV' 2>/dev/null || stat -c '%a' '$VAULT_ENV' 2>/dev/null || echo unknown)"
+VAULT_PERMS="$(stat -f '%Lp' "$VAULT_ENV" 2>/dev/null || stat -c '%a' "$VAULT_ENV" 2>/dev/null || echo unknown)"
 check "Vault права = 600 (сейчас $VAULT_PERMS)" "[[ '$VAULT_PERMS' == '600' ]]"
 
 # --- 4. .t27os каталог существует на этом Mac ---

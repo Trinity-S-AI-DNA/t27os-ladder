@@ -1,0 +1,16 @@
+{
+  "name": "t27os-ladder",
+  "version": "1.0.0",
+  "description": "T27OS Ladder with OpenTrace",
+  "scripts": {
+    "setup-opentrace": "npm install opentrace && bash scripts/start-opentrace.sh",
+    "start-opentrace": "bash scripts/start-opentrace.sh",
+    "start-all": "make up"
+  },
+  "devDependencies": {
+    "opentrace": "^1.0.0"
+  },
+  "optionalDependencies": {
+    "opentrace": "^1.0.0"
+  }
+}

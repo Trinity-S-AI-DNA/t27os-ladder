@@ -19,9 +19,10 @@ that `ai.t27.ladder` serves on 127.0.0.1:3131; the T27 OS app release
 
 ## Named releases in the rollback chain
 
-| Release name | Commit | Binary sha256 (full) | Caps | Binary in the chain | Evidence |
-|---|---|---|---|---|---|
+|| Release name | Commit | Binary sha256 (full) | Caps | Binary in the chain | Evidence |
+|---|---|---|---|---|---|---|
 | `t27os-ladder-512k-caps` | `1c44061f12` | `905266dbb73bcd930ff048fda7c30ec0758de05315c855745c08b64783bc67a5` | request 512 KiB / reply 512 KiB | `ladder-native.prev-1c44061` | `~/.t27os/ladder-smoke-2026-11-22.txt` (swap 3) |
+| `t27os-ladder-0.3.0-build1430` | `98490d8` | `905266dbb73bcd930ff048fda7c30ec0758de05315c855745c08b64783bc67a5` | request 512 KiB / reply 512 KiB | `ladder-native.prev-98490d8` | evidence pending |
 | `t27os-ladder-8mib-replies` | `ccbde9e630` | `9db33a7781c52bef143905e51cb640ebd9792d13dc8d0a3ccfb2b968b7be0d76` | request 512 KiB / reply 8 MiB | `ladder-native.prev-ccbde9e` | same file (swap 4) |
 | `t27os-ladder-8mib-timeouts` | `01a2598cbf59` | `d6e90ddbe6e2b5ed11360c8c00e37696d5ebaa436c48c273660598b461f915f9` | request 512 KiB / reply 8 MiB, idle 90 s / max-time 600 s | `ladder-native` (LIVE) | same file (swap 5) |
 | `t27os-ladder-512k-req` | `d1ab6a7844` | `a5b9bde3b32874c21c3c6737bb7b3fc8ed654139083aaffc297118832d60eccb` | request 512 KiB / reply 24 KiB | `ladder-native.prev-d1ab6a7` | same file (swap 2) |

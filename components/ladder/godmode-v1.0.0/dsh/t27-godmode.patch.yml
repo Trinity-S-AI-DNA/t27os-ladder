@@ -13,14 +13,14 @@
 #   permission         the default preset: danger-full-access, approval never
 #
 # GODMODE.md is installed separately as $DSH_HOME/AGENTS.md; it is not a patch.
-
+|
 - id: llm-pi-ai
   name: '@deepseek-ai/dsh-llm-pi-ai'
   config:
     providers:
       # The T27 Ladder: loopback only, rung failover nvidia -> zai -> openrouter
       # -> ollama (local last). The ladder rewrites the model to the rung that
-      # answers and logs that rung for every response.
+      # answers and logs that response for every response.
       t27-ladder:
         displayName: T27 Ladder (free rungs, loopback)
         api: openai-completions
@@ -73,14 +73,42 @@
             name: Nemotron 3.5 Lightning 30B (NVIDIA, free tier)
             contextWindow: 262144
             maxTokens: 8192
-      # Z.AI free pool (open.bigmodel.cn / paas endpoint), direct.
+      # Z.AI free pool (open.bigmodel.cn / paas endpoint) via OpenTrace proxy :4000.
+      # Uses 7 rotating keys: ZAI_KEY_1..6 + DSH_ZAI_KEY (env vars on the node).
+      # Keys read from macOS Keychain (ai.t27.os) and VPS .env.
+      # glm-4.5-flash works on all 7 keys. glm-4.7-flash works on keys 2 and 6 only.
+      zai-coding:
+        displayName: Z.AI Coding Plan (free tier, quota)
+        api: openai-completions
+        baseURL: http://localhost:4000/api/coding/paas/v4
+        # Key pool handled by T27 Ladder via macOS Keychain / VPS .env
+        # DSH_ZAI_KEY is the primary env var; ladder also reads ZAI_KEY_1..6
+        apiKeyEnv: DSH_ZAI_KEY
+        retryPolicy:
+          mode: normal
+          maxRetries: 8
+          backoff: { initialDelayMs: 2000, maxDelayMs: 30000, jitterRatio: 0.2 }
+          models:
+            - id: glm-4.5-flash
+              name: GLM 4.5 Flash (z.ai Coding, free tier)
+              contextWindow: 131072
+              maxTokens: 8192
+            - id: glm-4.7-flash
+              name: GLM 4.7 Flash (z.ai Coding, free tier)
+              contextWindow: 131072
+              maxTokens: 8192
+            - id: glm-5.3-flash
+              name: GLM 5.3 Flash (z.ai Coding)
+              contextWindow: 131072
+              maxTokens: 8192
+      # Z.AI free pool (open.bigmodel.cn / paas endpoint) via OpenTrace proxy :4000.
       # Uses 7 rotating keys: ZAI_KEY_1..6 + DSH_ZAI_KEY (env vars on the node).
       # Keys read from macOS Keychain (ai.t27.os) and VPS .env.
       # glm-4.5-flash works on all 7 keys. glm-4.7-flash works on keys 2 and 6 only.
       zai-paas:
         displayName: Z.AI PAAS (free pool, 7 keys)
         api: openai-completions
-        baseURL: https://open.bigmodel.cn/api/paas/v4
+        baseURL: http://localhost:4000/api/paas/v4
         # Key pool handled by T27 Ladder via macOS Keychain / VPS .env
         # DSH_ZAI_KEY is the primary env var; ladder also reads ZAI_KEY_1..6
         apiKeyEnv: DSH_ZAI_KEY
@@ -101,12 +129,10 @@
             name: GLM 5.3 Flash (z.ai PAAS)
             contextWindow: 131072
             maxTokens: 8192
-
 - id: agent-default-model
   config:
     provider: t27-ladder
     model: glm-5.3-flash
-
 - id: subagent-model-selection-settings
   name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
   config:
@@ -122,7 +148,6 @@
         model: gemma4:31b-cloud
       - provider: ollama
         model: gemma4:31b-cloud
-
 - id: permission
   config:
     defaultPreset: danger-full-access
