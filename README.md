@@ -16,19 +16,19 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 | **Z.ai Keys** | ✅ 7/7 working | 6 new keys (ZAI_KEY_1..6) + DSH_ZAI_KEY, all HTTP 200 on `glm-4.5-flash` |
 | **RealLM (swift15-xxs)** | ✅ Verified 2026-12-18 | New additional free rung: `https://reallm.reactotron.ru/v1`, model `swift15-xxs` (204,800 in / 8,192 out), auth via `REAL_LM_API_KEY`. Wired in OpenCode + Hermes on host `playra`; ladder rung on `playom` pending owner action. Evidence: `evidence/reallm-swift15-access-2026-12-18.md` |
 | **VPS Sync** | ✅ Complete | `/opt/good-time-agency/.env` updated with 6 Z.ai keys, service ready |
-| **SSH Access** | ✅ Working | `root@130.17.9.230` port 22 confirmed, exit status 0 |
+| **SSH Access** | ✅ Working | `root@<VPS_IP>` port 22 confirmed, exit status 0 |
 | **Archives** | ✅ Encrypted | 4 plaintext archives encrypted with age (Argon2id, key: `age1jc7u0k5l9ppmvjgnt9z4aum6nvyhtmamyzyplcxfwswdhepkx5zq6ftnsu`), verified by SHA256, plaintext deleted |
 
 ### Z.ai Key Rotation Summary
 
 - **Endpoint:** `https://open.bigmodel.cn/api/paas/v4/chat/completions`
-- **Working keys (6 new + 1 existing):**
-  - `ZAI_KEY_1` — darley-21@hotmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_2` — circlecool.20@hotmail.com — glm-4.5-flash + glm-4.7-flash ✅
-  - `ZAI_KEY_3` — auaavroo0312@hotmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_4` — alea.iacta.est0522@gmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_5` — ddlckyyu508@hotmail.com — glm-4.5-flash ✅
-  - `ZAI_KEY_6` — vhhivmduyb7307@hotmail.com — glm-4.5-flash + glm-4.7-flash ✅
+- **Working keys (6 new + 1 existing; emails redacted from public README):**
+  - `ZAI_KEY_1` — `<REDACTED_EMAIL>` — glm-4.5-flash ✅
+  - `ZAI_KEY_2` — `<REDACTED_EMAIL>` — glm-4.5-flash + glm-4.7-flash ✅
+  - `ZAI_KEY_3` — `<REDACTED_EMAIL>` — glm-4.5-flash ✅
+  - `ZAI_KEY_4` — `<REDACTED_EMAIL>` — glm-4.5-flash ✅
+  - `ZAI_KEY_5` — `<REDACTED_EMAIL>` — glm-4.5-flash ✅
+  - `ZAI_KEY_6` — `<REDACTED_EMAIL>` — glm-4.5-flash + glm-4.7-flash ✅
   - `DSH_ZAI_KEY` — existing — glm-4.5-flash ✅
 - **Ladder config:** 7 keys loaded in zai rung, `probe: ok`, `wired: true`
 - **Models tested:** `glm-4.5-flash` (all 7), `glm-4.7-flash` (keys 2, 6), `glm-5.3-flash` (via ladder auto)
@@ -58,7 +58,7 @@ require owner GO per `AGENTS.md`. Created 2026-12-06. Operating law: AGENTS.md
 - **Target:** `/opt/good-time-agency/.env` (permissions 600, owner 501:staff)
 - **Keys added:** 6 Z.ai keys with comments (email + glm-4.7-flash notes)
 - **Services:** `good-time-agency.service`, `999-multibots.service`, `goodtime-hermes.service` all active
-- **NVIDIA key:** Preserved (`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`)
+- **NVIDIA key:** `<REDACTED_ROTATE_KEY>` (removed from README; **rotate key immediately** because it appeared in git history)
 
 ## Layout
 
