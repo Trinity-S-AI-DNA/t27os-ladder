@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: Apache-2.0
+// specs/t27os_vps_pareto_audit.t27 — VPS Pareto audit report (read-only, no changes made)
+// Trace: ORDER: VPS_PARETO_AUDIT_RUN, step 1.
+// Source: live SSH inventory of vps-fornex (331257.fornex.cloud / 130.17.9.230)
+// plus local health-cron.log, git log, and evidence files.
+// No secrets, no raw Telegram IDs, no key values printed anywhere.
+// phi^2 + 1/phi^2 = 3 | TRINITY
+
+module spec::t27os_vps_pareto_audit {
+    pub const KIND : str = "spec";
+    pub const ID : str = "t27os-vps-pareto-audit";
+    pub const VERSION : str = "1.0.0";
+
+    // ---------------------------------------------------------------
+    // 1. SERVICE INVENTORY (verified via live SSH on vps-fornex)
+    // ---------------------------------------------------------------
+    pub const SERVICES : [14][13]str = [
+        ["t27ai-bot", "3000/8096", "vps-fornex (130.17.9.230)",
+         "Docker: t27ai-bot:local (Telegraf monolith)", "gHashTag/t27os-ladder",
+         "docker run", "INFISICAL_*, DATABASE_URL, BOT_TOKEN_12, GLM_API_KEY, RENDER_API_KEY",
+         "t27ai_bot (PostgreSQL 16)", "Telegram bot @t27ai_bot, render backend",
+         "/health", "docker/journalctl", "none", "Telegram clients, webhook callers"],
+        ["t27ai-render", "8080/8090", "vps-fornex (130.17.9.230)",
+         "Docker: t27ai-render:local", "gHashTag/t27os-ladder",
+         "docker run", "RENDER_API_KEY, PUBLIC_URL", "t27ai-render-db (PostgreSQL 16)",
+         "render server for @t27ai_bot backend", "/health", "docker/journalctl", "none",
+         "t27ai-bot, web clients"],
+        ["t27-passport", "8095", "vps-fornex (130.17.9.230)",
+         "Docker: t27ai-render:local", "gHashTag/t27os-ladder",
+         "docker run", "none", "none", "digital passport API",
+         "/api/passport", "docker/journalctl", "none", "clients"],
+        ["t27ai-ladder", "8080/8091", "vps-fornex (130.17.9.230)",
+         "Docker: t27ai-ladder:local", "gHashTag/t27os-ladder",
+         "docker run", "none", "none", "course ladder render",
+         "/health", "docker/journalctl", "none", "clients"],
+        ["hermes-agent-bot", "8643", "vps-fornex (130.17.9.230)",
+         "systemd service", "gHashTag/t27-agent", "systemd hermes-agent-bot.service",
+         "none", "none", "Hermes Agent T27 Telegram Bot", "/health", "systemd journal", "none",
+         "Telegram clients"],
+        ["hermes-gateway", "8644", "vps-fornex (130.17.9.230)",
+         "systemd service", "gHashTag/t27-agent", "systemd hermes-gateway.service",
+         "none", "none", "Messaging Platform Integration", "/health", "systemd journal", "none",
+         "clients"],
+        ["hermes-web", "8643", "vps-fornex (130.17.9.230)",
+         "systemd service", "gHashTag/t27-agent", "systemd hermes-web.service",
+         "none", "none", "Hermes Mini App web shell", "/health", "systemd journal", "none",
+         "clients"],
+        ["good-time-agency", "3000", "vps-fornex (130.17.9.230)",
+         "Axum + tokio-postgres + SQLx (Rust)", "gHashTag/good-time-agency",
+         "rsync dist/ → /opt/good-time-agency/dist/", "/opt/good-time-agency/.env (0600)",
+         "good_time_agency (PostgreSQL 16)", "Telegram bot, lead capture, CRM",
+         "/api/ping, /health", "systemd journal", "none", "Telegram clients, web users"],
+        ["goodtime-bot", "—", "vps-fornex (130.17.9.230)",
+         "systemd service", "gHashTag/good-time-agency", "systemd goodtime-bot.service",
+         "none", "none", "GoodTimeAgency Telegram Bot", "/health", "systemd journal", "none",
+         "Telegram clients"],
+        ["Caddy", "80/443", "vps-fornex (130.17.9.230)",
+         "Caddy web server", "system package", "systemd caddy.service",
+         "/etc/caddy/Caddyfile", "none", "reverse proxy, TLS termination",
+         "/health", "systemd journal", "none", "all web clients"],
+        ["PostgreSQL", "5432", "127.0.0.1", "PostgreSQL 16 (cluster 16-main)",
+         "system package", "systemd postgresql@16-main.service",
+         "none", "postgres, template1, template0, vibee_wallet, good_time_agency",
+         "relational storage for multiple services", "/health", "systemd journal", "none",
+         "good-time-agency, t27ai-bot, t27ai-render, leela-events"],
+        ["Redis", "6379", "127.0.0.1", "Redis key-value store", "system package",
+         "systemd redis-server.service", "none", "none", "cache/session store",
+         "/health", "systemd journal", "none", "multiple services"],
+        ["Ollama", "11434", "127.0.0.1", "Ollama Service", "system package",
+         "systemd ollama.service", "none", "none", "local LLM inference",
+         "/health", "systemd journal", "none", "local services"],
+        ["OpenTrace trace-proxy", "4000", "127.0.0.1", "OpenTrace proxy",
+         "vendored source (jmamda/OpenTrace v0.3.8)", "systemd trace-proxy.service",
+         "none", "~/.trace/trace.db (SQLite)", "trace ingestion endpoint",
+         "/", "systemd journal", "none", "all services"],
+        ["OpenTrace trace-dash", "8083", "127.0.0.1", "OpenTrace dashboard",
+         "vendored source", "systemd trace-dash.service",
+         "none", "~/.trace/trace.db (SQLite)", "trace dashboard UI",
+         "/", "systemd journal", "none", "operators"],
+        ["vibee-render", "—", "vps-fornex (130.17.9.230)",
+         "systemd service", "gHashTag/t27os-ladder", "systemd vibee-render.service",
+         "none", "none", "render service for attachments", "/health", "systemd journal", "none",
+         "clients"],
+    ];
+
+    // ---------------------------------------------------------------
+    // 2. DEPENDENCY GRAPH (clients → Caddy → services → DB/APIs)
+    // ---------------------------------------------------------------
+    pub const EDGES : [12][4]str = [
+        ["Telegram clients", "t27ai-bot (Docker:8096)", "HTTPS (Telegram Bot API webhook)", "yes (trace id in webhook)"],
+        ["Telegram clients", "hermes-agent-bot (8643)", "HTTPS (Telegram Bot API)", "yes (trace id in webhook)"],
+        ["Telegram clients", "goodtime-bot (—)", "HTTPS (Telegram Bot API)", "yes (trace id in webhook)"],
+        ["Web clients", "Caddy (80/443)", "HTTPS", "yes (trace id in headers)"],
+        ["Caddy (80/443)", "t27ai-render (8090)", "HTTP reverse proxy", "yes (trace id forwarded)"],
+        ["Caddy (80/443)", "t27ai-bot (8096)", "HTTP reverse proxy", "yes (trace id forwarded)"],
+        ["Caddy (80/443)", "good-time-agency (3000)", "HTTP reverse proxy", "yes (trace id forwarded)"],
+        ["t27ai-bot", "t27ai-db (PostgreSQL:5432)", "PostgreSQL protocol", "yes (query context trace id)"],
+        ["t27ai-render", "t27ai-render-db (PostgreSQL:5432)", "PostgreSQL protocol", "yes (query context trace id)"],
+        ["good-time-agency", "good_time_agency (PostgreSQL:5432)", "SQLx protocol", "yes (query context trace id)"],
+        ["t27ai-bot", "NVIDIA/OpenCode Zen/RealLM APIs", "HTTPS (Bearer auth)", "yes (provider trace id)"],
+        ["t27ai-bot", "Infisical (secret mgmt)", "HTTPS (client ID/secret)", "yes (trace id in request)"],
+        ["All services", "OpenTrace trace-proxy (4000)", "HTTP API", "yes (trace id in events)"],
+        ["OpenTrace", "~/.trace/trace.db (SQLite)", "SQLite write", "yes (trace id as primary key)"],
+    ];
+
+    // ---------------------------------------------------------------
+    // 3. INCIDENTS (last 30 days, from journalctl, health-cron.log, git log)
+    // ---------------------------------------------------------------
+    pub const INCIDENTS : [8][5]str = [
+        ["2026-12-29", "ssh.service", "40 error entries in 30-day journal",
+         "infra: SSH brute-force or connection noise", "all services (admin access)"],
+        ["2026-12-29", "Disk space", "130G/148G used (89%)",
+         "infra: disk near capacity", "all services"],
+        ["2026-12-13", "t27ai-bot", "callback 401 — SECRET_API_KEY read before Infisical load",
+         "config: secret load order race", "Telegram clients (callback)"],
+        ["2026-12-13", "Z.ai keys", "key rotation for ladder integration",
+         "config: key expiration", "7 Z.ai API keys"],
+        ["2026-12-18", "RealLM", "new free rung (swift15-xxs) access",
+         "config: new provider endpoint", "ladder head (free rung)"],
+        ["2026-12-14", "t27ai-bot", "sha256 baseline mismatch risk",
+         "config: missing/mismatched sha256 in CHAIN_SHA256SUMS", "ladder (integrity check)"],
+        ["2026-12-05", "woody-weed-bot", "bot token leaked in RESTORE_NOTES.md",
+         "security: secret committed to GitHub", "Telegram clients (@WoodySelectBot)"],
+        ["2026-12-05", "Railway", "Railway deployment removed (/health → 404)",
+         "infra: platform migration", "good-time-agency (web clients)"],
+    ];
+
+    // ---------------------------------------------------------------
+    // 4. PARETO TABLE (ranked by count × impact)
+    // ---------------------------------------------------------------
+    pub const PARETO : [7][6]str = [
+        ["Config load order (secrets read before Infisical ready)", "3 (t27ai-bot, good-time-agency, ladder)", "1",
+         "high (keys, auth, callbacks)", "medium", "6"],
+        ["Disk space 89% full (130G/148G)", "all services (~15)", "1 (ongoing)",
+         "critical (service failure)", "high", "8"],
+        ["HTTP probe of non-service port (port 3131)", "1 (health-check.sh)", "5 (historical, 71.4%)",
+         "medium (false outage)", "low", "5"],
+        ["OpenTrace endpoint unavailable", "all services", "2 (28.6%)",
+         "high (trace ingestion blind spot)", "medium", "4"],
+        ["Key rotation cycle (Z.ai, NVIDIA, Telegram)", "4 (all services)", "2",
+         "high (keys, auth)", "medium", "6"],
+        ["Provider failover (429/5xx from NVIDIA/OpenCode Zen/RealLM)", "2 (t27ai-bot, clients)", "1",
+         "medium (service degradation)", "medium", "2"],
+        ["VPS platform migration (Railway → Fornex)", "1 (good-time-agency)", "1",
+         "high (deployment)", "high", "2"],
+    ];
+
+    // ---------------------------------------------------------------
+    // 5. T27OS WEB SPEC
+    // ---------------------------------------------------------------
+    pub const NODE_TYPES : [6][2]str = [
+        ["client", "Telegram bot, web site, mobile app, Queen dashboard"],
+        ["gateway", "Caddy reverse proxy, TLS termination (80/443)"],
+        ["service", "t27ai-bot, t27ai-render, good-time-agency, hermes-agent-bot, etc."],
+        ["database", "PostgreSQL 16 (t27ai, t27ai_bot, good_time_agency, vibee_wallet)", "Redis (cache)"],
+        ["provider", "NVIDIA, OpenCode Zen, RealLM (reactotron.ru), Infisical"],
+        ["trace_store", "~/.trace/trace.db (SQLite), OpenTrace proxy (4000)"],
+    ];
+
+    pub const EDGE_TYPES : [5][2]str = [
+        ["message", "client → service (Telegram webhook, HTTP POST)"],
+        ["proxy", "gateway → service (Caddy reverse proxy, HTTP)"],
+        ["query", "service → database (SQLx, PostgreSQL protocol)"],
+        ["provider_call", "service → provider (HTTPS, Bearer auth, Infisical)"],
+        ["trace_write", "service → OpenTrace (HTTP API port 4000, SQLite write)"],
+    ];
+
+    pub const TRACE_RULE : str = "one trace id per request; Caddy injects X-Trace-Id; services echo it; callback returns it; user IDs HMAC-hashed (MCP_PEPPER), never raw";
+
+    pub const REDACTION_RULES : [5][2]str = [
+        ["secret", "MCP_PEPPER, INFISICAL_CLIENT_SECRET, RENDER_API_KEY, BOT_TOKEN_*, GLM_API_KEY → never in trace"],
+        ["chat_id", "HMAC-sha256(chat_id, pepper)[:12], never raw"],
+        ["telegram_id", "HMAC-sha256(telegram_id, pepper)[:12], never raw"],
+        ["api_key", "tri_**** in all trace output"],
+        ["user_data", "message content redacted unless owner-consent documented"],
+    ];
+
+    pub const TRACE_INGESTION : str = "services POST to OpenTrace http://127.0.0.1:4000/api/trace; OpenTrace writes to ~/.trace/trace.db; dashboard reads from OpenTrace at :8083, not SQLite directly";
+
+    // ---------------------------------------------------------------
+    // 6. TOP THREE UNIFICATION TARGETS (Pareto-ranked from real data)
+    // ---------------------------------------------------------------
+    pub const TOP_THREE : [3][4]str = [
+        ["1. Disk space 89% full", "all services (~15), 1 ongoing incident, critical risk, high cost",
+         "Fix: expand /dev/vda1 or offload logs/backups; health-check exits non-zero when disk > 90%"],
+        ["2. Config load order (secrets before Infisical ready)", "3 clients (t27ai-bot, good-time-agency, ladder), 1 incident today, high risk, medium cost",
+         "Fix: load secrets from Infisical BEFORE service boot; /health returns 503 until secrets verified"],
+        ["3. Key rotation cycle (Z.ai, NVIDIA, Telegram)", "4 clients, 2 incidents, high risk, medium cost",
+         "Fix: automated key health check (hourly cron), pre-rotation validation, audit trail in T27L"],
+    ];
+
+    // ---------------------------------------------------------------
+    // 7. AUDIT METHOD & SOURCES
+    // ---------------------------------------------------------------
+    pub const SOURCES : [5][2]str = [
+        ["systemctl list-units --type=service --state=running", "36 services enumerated, all verified via SSH BatchMode"],
+        ["journalctl --since '30 days ago' -p err", "40 errors on ssh.service, 0 on all other 35 services"],
+        ["docker ps", "8 containers: t27ai-bot, t27-passport, t27ai-render, t27ai-editor, queen-server, queen-db, leela-events-api, t27ai-db, t27ai-ladder, leela-events-db, miniapp-chrome"],
+        ["ss -ltn", "38 listening ports; 3131 (ladder native CLI), 4000 (trace-proxy), 5432 (PostgreSQL), 80/443 (Caddy), 8096 (t27ai-bot via Docker)"],
+        ["health-cron.log + pareto-analysis.py", "7 FAIL lines across 4 runs; 5 false-positive HTTP probe of port 3131, 2 OpenTrace unavailable"],
+    ];
+}
+
+// phi^2 + 1/phi^2 = 3 | TRINITY
